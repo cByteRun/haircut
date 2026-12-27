@@ -51,11 +51,15 @@ export function Cases() {
   return (
     <div className="grid grid-cols-1 gap-14 sm:gap-20">
       <section className="pt-2 sm:pt-8">
-        <h1 className="max-w-[16ch] text-[clamp(2.6rem,1.4rem+4.6vw,5rem)] leading-[0.98] font-extrabold tracking-[-0.04em] text-balance">How bad can it get?</h1>
-        <p className="mt-5 max-w-[52ch] text-[17px] leading-relaxed text-muted-foreground">Real Solana tokens where the same {money(study?.saleUsd ?? 1000)} sale lost the most in about {data.hours} hours. The haircut is the part the pool keeps.</p>
+        <h1 className="max-w-[18ch] text-[clamp(2.4rem,1.4rem+4.2vw,4.75rem)] leading-[0.98] font-extrabold tracking-[-0.04em] text-balance">Can you sell it before the liquidity is gone?</h1>
+        <p className="mt-5 max-w-[52ch] text-[17px] leading-relaxed text-muted-foreground">Pick a Solana token and see what a {money(study?.saleUsd ?? 1000)} sale really returns. The haircut is the part the pool keeps.</p>
         <div className="mt-7 max-w-[620px]"><TokenSearch inline /></div>
       </section>
-      {lead ? <LeadCase read={lead} /> : <Empty className="min-h-[300px]">No draining or dead pool has a reading six hours earlier yet. Cases appear when one does.</Empty>}
+      <section aria-labelledby="lead-title">
+        <h2 id="lead-title" className="text-[clamp(1.5rem,1.2rem+1.1vw,2.1rem)] leading-tight font-bold tracking-[-0.025em]">How bad can it get?</h2>
+        <p className="mt-2 mb-5 max-w-[62ch] text-[15px] leading-relaxed text-muted-foreground">Real tokens where the same sale lost the most in about {data.hours} hours.</p>
+        {lead ? <LeadCase read={lead} /> : <Empty className="min-h-[300px]">No draining or dead pool has a reading six hours earlier yet. Cases appear when one does.</Empty>}
+      </section>
       {study && (
         <section id="baseline" aria-label="What the sale returns in every pool" className="scroll-mt-20">
           <h2 className="max-w-[30ch] text-[clamp(1.5rem,1.2rem+1.1vw,2.1rem)] leading-tight font-bold tracking-[-0.025em]"><Marked text={study.headline} /></h2>

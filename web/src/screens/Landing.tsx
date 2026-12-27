@@ -1,10 +1,12 @@
-import { useRef, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowRight } from 'lucide-react';
 import { Link } from 'react-router';
 import { saleEstimate } from '@shared/exit-cost';
 import type { ExitCase, ExitStudy } from '@shared/types';
 import { Empty, Marked, TokenAvatar } from '@/components/common';
-import { CutBar, haircut, money, SaleBar, casePath } from '@/components/exit';
+import { Coin, MiniCoin } from '@/components/coin';
+import { casePath, haircut, money } from '@/components/exit';
+import { GuessGame, GuessLoading, rounds } from '@/components/guess';
 import { TokenSearch } from '@/components/search';
 import { Button } from '@/components/ui/button';
 import { useCases } from '@/lib/api';
@@ -12,7 +14,7 @@ import { dateTime, usd } from '@/lib/format';
 import { useStory } from '@/lib/story';
 import { cn } from '@/lib/utils';
 
-/** The way in: the problem told with one real pool, then the three screens that answer it. */
+/** The way in: a guess the reader gets wrong, why that happens in one real pool, then the three screens that answer it. */
 
 const small = 10;
 const large = 10000;
@@ -37,12 +39,15 @@ function Stage({ read, chapter, t }: { read: ExitCase; chapter: number; t: numbe
         <span className="flex min-w-0 items-center gap-2.5 font-semibold"><TokenAvatar image={read.image} symbol={read.symbol} mint={read.mint} size={28} /><span className="truncate">{ticker(read)}</span></span>
         <span className="flex gap-1.5">{[0, 1, 2, 3].map((step) => <span key={step} className={cn('h-1 w-6 rounded-full transition-colors duration-200', step <= chapter ? 'bg-foreground' : 'bg-input')} />)}</span>
       </div>
-      <p className="mt-4 text-[15px] text-muted-foreground sm:mt-8">Selling <span className="font-semibold text-foreground num">{money(size)}</span> returns</p>
-      <p className="mt-1 font-display text-[clamp(3.6rem,2rem+7vw,7.5rem)] leading-[0.95] font-extrabold tracking-[-0.045em] num">{money(sale.returnUsd)}</p>
-      <CutBar value={sale.returnUsd} of={size} className="mt-4 h-6 sm:mt-7 sm:h-9" />
-      <p className="mt-2.5 font-display text-[20px] font-bold text-[var(--dead)] num sm:text-[24px]">{haircut(sale)} haircut</p>
-      {read.before && <div className={cn('mt-3 transition-opacity duration-200 sm:mt-6', chapter === 2 ? 'opacity-100' : 'opacity-0')}><SaleBar label={`${Math.round(read.before.hours)}h earlier`} value={read.before.sale.returnUsd} of={saleUsd} /></div>}
-      <p className="mt-3 text-[12px] leading-snug text-muted-foreground num sm:mt-5">Estimate from the pool reserve, before fees. Read {dateTime(read.asOf)} UTC.</p>
+      <div className="mt-3 flex items-center gap-4 lg:mt-2 lg:flex-col lg:items-stretch lg:gap-0">
+        <Coin kept={sale.returnUsd == null ? 1 : sale.returnUsd / size} label={money(size)} mark={chapter === 2 && read.before?.sale.returnUsd != null ? read.before.sale.returnUsd / saleUsd : null} className="w-[132px] shrink-0 lg:mx-auto lg:w-[min(300px,36svh)]" />
+        <div className="min-w-0">
+          <p className="text-[15px] text-muted-foreground">Selling <span className="font-semibold text-foreground num">{money(size)}</span> returns</p>
+          <p className="font-display text-[clamp(3rem,1.6rem+5vw,6rem)] leading-[0.98] font-extrabold tracking-[-0.045em] num">{money(sale.returnUsd)}</p>
+          <p className="mt-1 font-display text-[19px] font-bold text-[var(--dead)] num sm:text-[22px]">{haircut(sale)} haircut</p>
+        </div>
+      </div>
+      <p className="mt-3 text-[12px] leading-snug text-muted-foreground num">{chapter === 2 && read.before ? `Dashed line: ${money(read.before.sale.returnUsd)} about ${Math.round(read.before.hours)}h earlier.` : 'Estimate from the pool reserve, before fees.'} Read {dateTime(read.asOf)} UTC.</p>
     </div>
   );
 }
@@ -83,18 +88,33 @@ function Story({ read }: { read: ExitCase }) {
   );
 }
 
+/** One coin per pool, each cut to what that pool returns, in a wave when the group scrolls into view. */
+function PoolGroup({ group, saleUsd }: { group: ExitStudy['groups'][number]; saleUsd: number }) {
+  const field = useRef<HTMLDivElement>(null);
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    if (!field.current) return;
+    const watch = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) { setSeen(true); watch.disconnect(); } }, { rootMargin: '0px 0px -30% 0px' });
+    watch.observe(field.current);
+    return () => watch.disconnect();
+  }, []);
+  return (
+    <div>
+      <div className="flex items-end justify-between gap-6 border-b pb-3"><span className="text-[16px]"><strong className="font-semibold">{group.pools} {group.label.toLowerCase()}</strong><span className="block text-muted-foreground">median return</span></span><span className="font-display text-[clamp(2.75rem,2rem+3vw,4.5rem)] leading-none font-extrabold tracking-[-0.045em] num">{money(group.medianUsd)}</span></div>
+      <div ref={field} role="img" aria-label={`${group.label}: ${group.underHalf} of ${group.pools} return less than half`} className={cn('mt-5 grid grid-cols-[repeat(auto-fill,minmax(30px,1fr))] gap-1.5 sm:grid-cols-[repeat(auto-fill,minmax(38px,1fr))]', seen && 'is-cut')}>
+        {[...group.returns].sort((a, b) => b - a).map((value, index) => <MiniCoin key={index} kept={value / saleUsd} delay={index * 11} />)}
+      </div>
+    </div>
+  );
+}
+
 function Market({ study }: { study: ExitStudy }) {
   return (
     <section aria-labelledby="market-title">
       <h2 id="market-title" className={cn(h2, 'max-w-[22ch]')}><Marked text={study.headline} /></h2>
-      <div className="mt-10 grid gap-8">{study.groups.map((group) => (
-        <div key={group.key}>
-          <div className="flex flex-wrap items-baseline justify-between gap-x-6"><span className="text-[16px]"><strong className="font-semibold">{group.pools} {group.label.toLowerCase()}</strong> <span className="text-muted-foreground">median return</span></span><span className="font-display text-[clamp(2rem,1.5rem+2vw,3.25rem)] leading-none font-extrabold tracking-[-0.035em] num">{money(group.medianUsd)}</span></div>
-          <CutBar value={group.medianUsd} of={study.saleUsd} className="mt-3 h-9 sm:h-12" />
-        </div>
-      ))}</div>
-      <p className="mt-6 max-w-[62ch] text-[16px] leading-relaxed text-pretty text-muted-foreground"><Marked text={study.body} /></p>
-      <p className="mt-2 max-w-[80ch] text-[13px] leading-relaxed text-muted-foreground"><Marked text={study.scope} /> <Link to="/cases#baseline" className="font-medium text-primary hover:underline">See every pool</Link></p>
+      <p className="mt-5 max-w-[62ch] text-[17px] leading-relaxed text-pretty text-muted-foreground">Each coin is one real pool and the same {money(study.saleUsd)} sale. What stays blue comes back. <Marked text={study.body} /></p>
+      <div className="mt-10 grid gap-x-14 gap-y-10 md:grid-cols-2">{study.groups.map((group) => <PoolGroup key={group.key} group={group} saleUsd={study.saleUsd} />)}</div>
+      <p className="mt-6 max-w-[80ch] text-[13px] leading-relaxed text-muted-foreground"><Marked text={study.scope} /> <Link to="/cases#baseline" className="font-medium text-primary hover:underline">See the distribution</Link></p>
     </section>
   );
 }
@@ -113,22 +133,19 @@ const facts = [
 
 export function Landing() {
   const { data, isPending } = useCases();
+  const game = useMemo(() => (data ? rounds(data) : []), [data]);
   const read = data?.cases.find((item) => item.now.returnUsd != null && item.before) ?? data?.cases.find((item) => item.now.returnUsd != null);
   return (
     <div className="grid grid-cols-1 gap-28 pb-16 sm:gap-40">
-      <section className="flex min-h-[calc(100svh-150px)] flex-col justify-between gap-12 sm:min-h-[calc(100svh-120px)] sm:pt-6">
-        <div>
-          <h1 className="max-w-[14ch] text-[clamp(2.75rem,1.2rem+6.2vw,6.25rem)] leading-[0.96] font-extrabold tracking-[-0.045em] text-balance">Can you sell it before the liquidity is gone?</h1>
-          <p className="mt-6 max-w-[50ch] text-[17px] leading-relaxed text-muted-foreground sm:text-[19px]">Haircut shows how many dollars a Solana token really returns when you sell it, not what the chart says it is worth.</p>
-          <div className="mt-8 max-w-[620px]"><TokenSearch inline /></div>
-        </div>
-        <div className="min-h-[104px]">
-          {read ? <>
-            <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 text-[15px]"><span className="text-muted-foreground">Selling {money(read.now.saleUsd)} of <span className="font-semibold text-foreground">{ticker(read)}</span> returns an estimated <span className="font-semibold text-foreground num">{money(read.now.returnUsd)}</span></span><span className="font-semibold text-[var(--dead)] num">{haircut(read.now)} haircut</span></div>
-            <CutBar value={read.now.returnUsd} of={read.now.saleUsd} className="slice mt-3 h-10 sm:h-14" />
-          </> : !isPending && <p className="text-[14px] text-muted-foreground">No sale example is available right now.</p>}
-          <a href="#problem" className="mt-3 inline-flex min-h-11 items-center gap-2 text-[15px] font-medium hover:underline">See where the money goes <ArrowDown className="size-4" aria-hidden="true" /></a>
-        </div>
+      <section className="flex min-h-[calc(100svh-150px)] flex-col justify-center sm:min-h-[calc(100svh-120px)]">
+        {game.length ? <GuessGame list={game} /> : isPending ? <GuessLoading /> : (
+          <div>
+            <h1 className="max-w-[14ch] text-[clamp(2.75rem,1.2rem+6.2vw,6.25rem)] leading-[0.96] font-extrabold tracking-[-0.045em] text-balance">Can you sell it before the liquidity is gone?</h1>
+            <p className="mt-6 max-w-[50ch] text-[17px] leading-relaxed text-muted-foreground sm:text-[19px]">Haircut shows how many dollars a Solana token really returns when you sell it.</p>
+            <div className="mt-8 max-w-[620px]"><TokenSearch inline /></div>
+          </div>
+        )}
+        <a href="#problem" className="mt-4 inline-flex min-h-11 items-center gap-2 self-start text-[15px] font-medium hover:underline">Where does the money go? <ArrowDown className="size-4" aria-hidden="true" /></a>
       </section>
       {read ? <Story read={read} /> : <section id="problem" className="scroll-mt-20">{isPending ? <div className="h-[60svh] rounded-xl bg-muted motion-safe:animate-pulse" role="status" aria-label="Reading the latest snapshot" /> : <Empty className="min-h-[240px]">The worked example is unavailable. Search a token to see its sale.</Empty>}</section>}
       {data?.study && <Market study={data.study} />}
@@ -146,8 +163,9 @@ export function Landing() {
         <div><h2 id="facts-title" className="text-[clamp(1.6rem,1.3rem+1.1vw,2.2rem)] leading-tight font-bold tracking-[-0.03em]">What the number is</h2><Link to="/method" className="mt-2 inline-flex min-h-11 items-center text-[15px] font-medium text-primary hover:underline">Read the method</Link></div>
         <dl className="grid gap-6">{facts.map(([term, text]) => <div key={term} className="grid gap-x-8 gap-y-1 sm:grid-cols-[180px_minmax(0,1fr)]"><dt className="text-[16px] font-semibold">{term}</dt><dd className="max-w-[56ch] text-[16px] leading-relaxed text-muted-foreground">{text}</dd></div>)}</dl>
       </section>
-      <section aria-labelledby="start-title" className="border-t pt-14">
-        <h2 id="start-title" className={h2}>What does yours return?</h2>
+      <section id="start" aria-labelledby="start-title" className="scroll-mt-24 border-t pt-14">
+        <h2 id="start-title" className={cn(h2, 'max-w-[18ch]')}>Can you sell it before the liquidity is gone?</h2>
+        <p className="mt-4 text-[17px] text-muted-foreground">Pick a token you hold and see what a sale returns.</p>
         <div className="mt-7 flex max-w-[820px] flex-col gap-3 sm:flex-row"><div className="flex-1"><TokenSearch inline /></div><Button asChild variant="outline" className="h-14 px-6 text-[16px]"><Link to="/wallet">Check a wallet</Link></Button></div>
       </section>
     </div>

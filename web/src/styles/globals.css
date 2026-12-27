@@ -64,7 +64,11 @@
   --neutral: #8b93a3;
   /* A sale splits in two: what comes back, and the haircut. */
   --kept: #2340e0;
+  --kept-edge: #1529a0;
   --cut: #e0343b;
+  --cut-edge: #96181e;
+  --coin-ink: #ffffff;
+  --cut-ink: #7a1217;
   --cut-soft: #fbd9da;
   /* Text colors of the outside links, by source. */
   --gecko: #4c7a12;
@@ -111,7 +115,10 @@
   --dead: #ff7a7e;
   --neutral: #7d8596;
   --kept: #5b73ff;
+  --kept-edge: #3345b8;
   --cut: #f0545a;
+  --cut-edge: #a02a33;
+  --cut-ink: #ffffff;
   --cut-soft: #47202a;
   --gecko: #a5d65a;
   --solscan: #6cbdea;
@@ -186,15 +193,23 @@
   .cut { background: repeating-linear-gradient(-45deg, var(--cut) 0 4px, var(--cut-soft) 4px 8px); }
   h1, h2 { @apply font-display; }
   h1 strong, h2 strong { font-weight: inherit !important; }
-  /* The landing bar is cut once on load, like the coin in the logo. */
-  .slice .cut { animation: slice 700ms cubic-bezier(0.16, 1, 0.3, 1) 250ms backwards; }
+  /* The guess slider is a cut bar the reader sets: solid comes back, striped is the haircut. */
+  .guess { --x: calc(14px + (100% - 28px) * var(--at)); appearance: none; height: 56px; border-radius: 8px; cursor: grab; touch-action: pan-y;
+    background: linear-gradient(var(--kept), var(--kept)) left / var(--x) 100% no-repeat, repeating-linear-gradient(-45deg, var(--cut) 0 5px, var(--cut-soft) 5px 10px); }
+  .guess:active { cursor: grabbing; }
+  .guess::-webkit-slider-thumb { appearance: none; width: 28px; height: 68px; border-radius: 8px; border: 4px solid var(--background); background: var(--foreground); }
+  .guess::-moz-range-thumb { box-sizing: border-box; width: 28px; height: 68px; border-radius: 8px; border: 4px solid var(--background); background: var(--foreground); }
+  .rise { animation: rise 420ms cubic-bezier(0.16, 1, 0.3, 1) var(--rise-delay, 0ms) backwards; }
+  /* Every pool of the snapshot, cut in a wave when it scrolls into view. */
+  .mini-cut { fill: var(--kept); stroke: var(--kept); stroke-width: 3; transition: transform 600ms cubic-bezier(0.16, 1, 0.3, 1), fill 200ms, stroke-width 200ms, opacity 600ms; }
+  .is-cut .mini-cut { fill: var(--cut); stroke-width: 0; transform: translateX(16px); opacity: 0.4; }
   .scrollbar-thin { scrollbar-width: thin; scrollbar-color: var(--input) transparent; }
   /* The card a share link names is outlined for a moment. */
   .hash-target { outline: 2px solid var(--primary); outline-offset: 4px; }
 }
 
-@keyframes slice { from { transform: translateX(-3px); filter: saturate(0); } }
+@keyframes rise { from { opacity: 0; transform: translateY(14px) scale(0.98); } }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; animation-delay: 0ms !important; transition-delay: 0ms !important; scroll-behavior: auto !important; }
 }
