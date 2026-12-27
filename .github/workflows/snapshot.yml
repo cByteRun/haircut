@@ -1,0 +1,75 @@
+# Hourly snapshot for the hosted app. Vercel Hobby runs its own cron at most once a day, so GitHub calls
+# /api/cron/snapshot every hour instead. Repository secrets: HAIRCUT_URL (https://…, no trailing slash) and CRON_SECRET.
+# Shared screen reads are warmed after production deployments. Manual collection also checks Liquidity Flow.
+name: Hourly snapshot
+
+on:
+  schedule:
+    - cron: '7 * * * *'
+    - cron: '47 * * * *' # Recovery slot for a missed or failed run.
+  workflow_dispatch:
+  deployment_status:
+
+concurrency:
+  group: snapshot-${{ github.event_name == 'deployment_status' && 'deployment' || 'collection' }}
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    if: github.event_name != 'deployment_status' && vars.SNAPSHOTS == 'on'
+    runs-on: ubuntu-latest
+    timeout-minutes: 13
+    outputs:
+      collected: ${{ steps.collect.outputs.collected }}
+      snapshot_id: ${{ steps.collect.outputs.snapshot_id }}
+    steps:
+      - name: Take a snapshot
+        id: collect
+        env:
+          URL: ${{ secrets.HAIRCUT_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          path=/api/cron/snapshot
+          retry=()
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            path+='?scheduled=1'
+            retry=(--retry 1 --retry-delay 10)
+          fi
+          status=$(curl -sS -o response.json -w '%{http_code}' --max-time 330 "${retry[@]}" \
+            -H "Authorization: Bearer $CRON_SECRET" "$URL$path")
+          head -c 600 response.json; echo
+          test "$status" = 200
+          jq -e '.id | numbers' response.json >/dev/null
+          echo "snapshot_id=$(jq -r '.id' response.json)" >> "$GITHUB_OUTPUT"
+          echo "collected=$(jq '.skipped != true' response.json)" >> "$GITHUB_OUTPUT"
+
+  warm:
+    needs: snapshot
+    if: >-
+      always() && ((github.event_name == 'workflow_dispatch' && needs.snapshot.outputs.collected == 'true') || (github.event_name == 'deployment_status'
+      && github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Check Liquidity Flow coverage for the collected snapshot
+        if: needs.snapshot.outputs.collected == 'true'
+        env:
+          URL: ${{ secrets.HAIRCUT_URL }}
+          SNAPSHOT_ID: ${{ needs.snapshot.outputs.snapshot_id }}
+        run: |
+          if ! curl -fsS --max-time 60 "$URL/api/cases" -o cases.json; then
+            echo "::warning::Could not check Liquidity Flow coverage for snapshot $SNAPSHOT_ID."
+            exit 0
+          fi
+          jq '{snapshotId: .meta.snapshotId, asOf: .meta.asOf, casesAt, counts, cases: (.cases | length)}' cases.json
+          if ! jq -e --arg id "$SNAPSHOT_ID" '.meta.snapshotId == ($id | tonumber) and .casesAt == .meta.asOf' cases.json >/dev/null; then
+            echo "::warning::Snapshot $SNAPSHOT_ID has no verified Liquidity Flow coverage. Check the stored reserve observations 5–7 hours earlier."
+          fi
+      - name: Warm the edge cache
+        if: github.event_name == 'deployment_status'
+        env:
+          URL: ${{ secrets.HAIRCUT_URL }}
+        run: |
+          for path in '/api/cases' '/api/tokens'; do
+            curl -sS -o /dev/null --max-time 90 -w "%{http_code} %{time_total}s $path\n" "$URL$path" || true
+          done
