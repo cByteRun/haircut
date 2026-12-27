@@ -164,7 +164,7 @@ export async function tokenCase(mint: string, snapshotId?: number): Promise<Toke
   ]);
   const history = allHistory.filter((row) => row.asOf <= until);
 
-  // Liquidity Flow, docs/METHODOLOGY.md#liquidity-flow: the stored reading nearest `liquidityFlow.hours` before this one.
+  // Liquidity Flow, docs/ARCHITECTURE.md#pool-change: the stored reading nearest `liquidityFlow.hours` before this one.
   const target = until.getTime() - methodology.liquidityFlow.hours * 3600000;
   const then = history.filter((row) => row.asOf < until)
     .sort((a, b) => Math.abs(a.asOf.getTime() - target) - Math.abs(b.asOf.getTime() - target))[0];

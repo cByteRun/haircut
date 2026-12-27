@@ -4,9 +4,9 @@
 
 ## The problem
 
-Most new tokens do not last. CoinGecko Research studied 18.67 million Pump.fun tokens created between January 14, 2024 and June 18, 2026: 68.67% last traded on the day they were created ([source](https://www.coingecko.com/research/publications/average-lifespan-of-pumpfun-tokens)).
+The price on a chart holds only for a tiny sale. A real one empties part of the pool, and a pool can drain while the chart looks calm. Holders find out when they sell.
 
-The ones that still trade have a second problem. The price on the chart holds only for a tiny sale. A real one empties part of the pool, and a pool can drain while the chart looks calm. Holders find out when they sell.
+This is the normal case for new tokens. CoinGecko Research studied 18.67 million Pump.fun tokens created between January 14, 2024 and June 18, 2026: 68.67% last traded on the day they were created ([source](https://www.coingecko.com/research/publications/average-lifespan-of-pumpfun-tokens)).
 
 ## The question
 
@@ -14,44 +14,38 @@ The ones that still trade have a second problem. The price on the chart holds on
 
 One action answers it: pick a token. The screen shows the dollars a $1,000 sale returns, the haircut in percent, and the same reading about six hours earlier.
 
-## Why "haircut"
+## The value
 
-In finance a haircut is the cut taken from the stated value of an asset. The word works as a number that people can compare and post: "$BALL, 37% haircut". It is a measurement, so it accuses no one.
-
-## Who it is for
-
-| User | Situation | What they do here |
+| For | Before | With Haircut |
 | --- | --- | --- |
-| Holder or token hunter | Sees a balance and wants its cash value | Opens a token or checks a wallet |
-| Writer or community member | Wants to warn or inform with something checkable | Shares the card with its time, source and evidence link |
+| A holder | Sees a balance and takes it for money | Sees the dollars that come back, for one token or the whole wallet |
+| A writer or community member | Has a feeling that a token is a trap | Has one number to post, with its time, source and transactions |
 
-## The way in
+The word does part of the work. In finance a haircut is the cut taken from the stated value of an asset. "$BALL, 37% haircut" is easy to compare and to post, and it accuses no one.
 
-The landing page at `/` tells the problem with one real pool: a tiny sale, a $1,000 sale, the same sale about six hours earlier and a $10,000 sale. The figure follows the scroll and every frame is the product's own estimate. Then it shows the median of active and dead pools and leads to the three screens. A token search is the first and the last thing on the page. Without a ready case it says the example is unavailable.
+## The path
 
-## Three screens
-
-| Screen | Question | Answer |
+| Step | Question | What the reader gets |
 | --- | --- | --- |
-| Explore Cases | How bad can it get? | One real case, the same sale in every pool of the snapshot, and more cases |
-| Token Case | What if I sell this one? | Dollars back, haircut, change in six hours, rank among active pools and the transactions behind it |
+| Landing | Can you guess what comes back? | A bet on up to five real tokens, one of them established. The coin is cut to the estimate, and the average miss is a score to share. Below: why it happens in one pool, then every pool of the study |
+| Explore Cases | How bad can it get? | The main question and a search, for a reader who skipped the landing page. Then real tokens where the same sale lost the most in six hours |
+| Token Case | What if I sell this one? | Dollars back, the haircut, the change in six hours, the rank among active pools and the transactions behind it |
 | Wallet Exposure | What is my wallet worth in cash? | Dollars back per position and in total |
 
-There is no sidebar, feed or screener. Before adding anything, ask whether it helps a holder see what a sale returns. If not, it belongs in Token Pulse or nowhere.
+Before adding anything, ask whether it helps a holder see what a sale returns. If not, leave it out. There is no sidebar, feed or screener.
 
-## Two products
+## The promises
 
-| | Haircut | [Token Pulse](https://github.com/cByteRun/coingecko-long-tail-analytics) |
-| --- | --- | --- |
-| Job | One answer in seconds | Research on how tokens live and die |
-| Reader | Holder | Analyst |
-| Shows | Dollars back and the haircut | States, survival study, screener, forward tests |
+- **An estimate, called an estimate.** It comes from the reported pool reserve, before fees and routing. A swap aggregator gives the executable price.
+- **Missing stays missing.** Without an input the screen says unavailable, never zero or a guess.
+- **No forecast.** Forward tests did not support that Zombie or Declining tokens fade more often than Alive ones within 24 to 48 hours. Healthy describes the pool now, never the token, its team or its price.
+- **No accusation.** Wallets are grouped by what they traded. Roles, intent and manipulation are never inferred.
+- **Nothing to sign.** Wallet Exposure reads a public address and keeps nothing.
 
-Haircut was split out of Token Pulse on December 28, 2026. It keeps the collector, the state rules and the pool evidence. The sale estimate, the verdicts, the baseline of active pools, the three screens and the brand are its own.
+## The look
 
-## What it is not
+A sale splits in two, and every visual says that and nothing else. Solid blue comes back, red stripes are the haircut. The logo, the bar and the coin on the landing page are the same picture, and the dollar value always stands next to it. Motion means a cut; it never loops, and with reduced motion each scene shows its final state. Colors carry a word or an icon beside them, and both themes keep readable contrast. The tokens are in [globals.css](../web/src/styles/globals.css).
 
-- **Not a forecast.** Forward tests in Token Pulse did not support that Zombie or Declining tokens fade more often than Alive ones within 24 to 48 hours.
-- **Not a safety score.** Healthy describes the pool, never the token, its team or its price.
-- **Not a quote.** The return is an estimate from the reported reserve, before fees and routing. A swap aggregator gives the executable price.
-- **Not a trading tool.** It asks for no signature and sends no transaction.
+## Where it comes from
+
+Haircut was split out of [Token Pulse](https://github.com/cByteRun/coingecko-long-tail-analytics), a research lab on how Solana tokens live and die, on December 28, 2026. It keeps the collector, the state rules and the pool evidence. The sale estimate, the verdicts, the baseline of active pools, the screens and the design are its own. Research stays in Token Pulse.

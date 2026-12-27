@@ -2,7 +2,7 @@ import type { states } from './methodology.ts';
 
 export type State = (typeof states)[number];
 export type Source = 'trending' | 'new' | 'launch' | 'cohort';
-/** Lifecycle rule that matched, see docs/METHODOLOGY.md#lifecycle-states. */
+/** Lifecycle rule that matched, see docs/ARCHITECTURE.md#states-under-the-verdict. */
 export type StateCode = 'STATE_UNKNOWN_NO_DATA' | 'STATE_DORMANT' | 'STATE_UNKNOWN_FEW_TRADES' | 'STATE_ZOMBIE' | 'STATE_REVIVING'
   | 'STATE_DECLINING_RESERVE' | 'STATE_DECLINING_VOLUME' | 'STATE_DECLINING_HOLD' | 'STATE_ALIVE' | 'STATE_GOLDEN' | 'STATE_UNKNOWN_THIN_RESERVE'
   | 'STATE_ALIVE_GOLDEN_SETUP' | 'STATE_ALIVE_GOLDEN_LOST';
@@ -35,7 +35,7 @@ export interface Metrics {
   sellers24h: number | null;
   /** Main pool the metrics were read from. Stored with observations from v0.11 on; absent before. */
   pool?: string;
-  /** Golden evidence read at the snapshot for Golden candidates (v0.14, Analyst key), docs/METHODOLOGY.md#golden-setup-and-confirmation. */
+  /** Golden evidence read at the snapshot for Golden candidates (v0.14, Analyst key), docs/ARCHITECTURE.md#states-under-the-verdict. */
   golden?: GoldenEvidence;
 }
 
@@ -208,7 +208,7 @@ export interface Trade {
   tx: string;
 }
 
-/** Top traders in the window, docs/METHODOLOGY.md#top-traders-in-the-window. Window totals in USD; no profit is read. */
+/** Top traders in the window, docs/ARCHITECTURE.md#wallets-in-the-trade-window. Window totals in USD; no profit is read. */
 export interface TopTraders {
   window: { from: string; to: string; trades: number; wallets: number; volumeUsd: number; complete: boolean } | null;
   rows: {
@@ -250,13 +250,13 @@ export interface EvidenceItem {
 export type GoldenKey = 'signals' | 'exit' | 'flow' | 'twoWay' | 'entries' | 'holders';
 
 /**
- * Answer cards, docs/METHODOLOGY.md#answer-cards: the page's findings joined by fixed rules into two answers that every
+ * Answer cards: the page's findings joined by fixed rules into two answers that every
  * token gets, whatever its state. `tone` says how far to rely on the reading, not whether the token is good.
  */
 export type AnswerTone = 'firm' | 'neutral' | 'watch' | 'weak' | 'none';
 
 /**
- * Decision strip, docs/METHODOLOGY.md#decision-strip. Who trades: the trade window's volume split by what each wallet did
+ * Decision strip, docs/ARCHITECTURE.md#wallets-in-the-trade-window. Who trades: the trade window's volume split by what each wallet did
  * in it. Groups are observed behaviour, never roles: `entry` bought at least `golden.entryShare` of the reserve and sold at
  * most 1 − `golden.holdConviction` of it; `twoWay` bought and sold; `buyOnly` and `sellOnly` traded one side.
  */

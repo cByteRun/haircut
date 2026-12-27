@@ -7,7 +7,7 @@ import { exitLevel } from '../exit.ts';
 import { constantProduct, onCurve, saleEstimate } from '../../shared/exit-cost.ts';
 
 /**
- * Exit cost, docs/METHODOLOGY.md#exit-cost. Pure functions: what a sale returns from a pool, the verdict a reader sees,
+ * Exit cost, docs/ARCHITECTURE.md#sale-and-haircut. Pure functions: what a sale returns from a pool, the verdict a reader sees,
  * and the comparison with active pools of the same snapshot. No state rule reads any of this.
  */
 

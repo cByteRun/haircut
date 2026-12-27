@@ -1,5 +1,5 @@
 /**
- * Template registry: the only place where analytical wording lives. See docs/GENERATED_TEXT.md#wording-rules.
+ * Template registry: the only place where analytical wording lives. See docs/ARCHITECTURE.md#text-and-cards.
  * Every `{{slot}}` must be present for a variant to qualify. Numbers in text come only from slots.
  */
 export type Context =
@@ -17,7 +17,7 @@ const t = (code: string, context: Context, ...variants: (string | { text: string
   ({ code, context, variants: variants.map((variant) => (typeof variant === 'string' ? { text: variant } : variant)) });
 
 export const templates: Template[] = [
-  // Exit cost of one token and its verdict, docs/METHODOLOGY.md#exit-cost.
+  // Exit cost of one token and its verdict, docs/ARCHITECTURE.md#sale-and-haircut.
   t('EXIT_CASE_FELL', 'exit_case', 'Selling {{sale_usd}} of {{ticker}} returns {{now}}. {{hours}} earlier it returned {{before}}.'),
   t('EXIT_CASE_ROSE', 'exit_case', 'Selling {{sale_usd}} of {{ticker}} returns {{now}}, up from {{before}} {{hours}} earlier.'),
   t('EXIT_CASE_FLAT', 'exit_case', 'Selling {{sale_usd}} of {{ticker}} returns {{now}}, the same as {{hours}} earlier.'),
@@ -42,7 +42,7 @@ export const templates: Template[] = [
   t('EXIT_STUDY_HEADLINE', 'exit_study', 'Selling {{sale_usd}} returns {{active}} from an active Solana pool and {{dead}} from a dead one.'),
   t('EXIT_STUDY_BODY', 'exit_study', '{{under}} of {{dead_n}} dead pools return less than half of the sale. Among active pools it is {{active_under}} of {{active_n}}.'),
   t('EXIT_STUDY_SCOPE', 'exit_study', 'Medians over every constant-product pool in the {{at}} snapshot. Dead means Zombie, or Dormant with no trades in 24h. Active pools hold at least {{min_lifecycle_reserve}} by rule.'),
-  // Wallet Exposure, docs/METHODOLOGY.md#wallet-exposure.
+  // Wallet Exposure, docs/ARCHITECTURE.md#wallet-exposure.
   t('WALLET_HEADLINE', 'wallet', 'Selling these {{n}} positions returns {{returned}} of {{value}}. {{loss}} stays in the pools.'),
   t('WALLET_EMPTY', 'wallet', 'This wallet holds no token with a pool deep enough to check.'),
   t('WALLET_UNREAD_ALL', 'wallet', 'No position here has a pool a sale can be estimated from.'),
@@ -65,7 +65,7 @@ export const templates: Template[] = [
   // Small print of a PNG card.
   t('SHARE_RESERVE_NOTE', 'notice', 'Main-pool USD reserve · includes price effects'),
   t('SHARE_WINDOW', 'notice', '{{from}} to {{to}} · {{wallets}} wallets in {{trades}} observed trades'),
-  // Liquidity Flow, docs/METHODOLOGY.md#liquidity-flow: two reserve readings of the same main pool. Names where USD entered or left, never why.
+  // Liquidity Flow, docs/ARCHITECTURE.md#pool-change: two reserve readings of the same main pool. Names where USD entered or left, never why.
   t('LIQ_INFLOW', 'liquidity_flow', 'Inflow: the main-pool reserve rose {{change}} over {{window}}, {{before}} → {{after}}.'),
   t('LIQ_OUTFLOW', 'liquidity_flow', 'Outflow: the main-pool reserve fell {{change}} over {{window}}, {{before}} → {{after}}.'),
   t('LIQ_STEADY', 'liquidity_flow', 'Steady: the main-pool reserve moved {{change}} over {{window}}, within {{flow_move}} either way.'),
@@ -80,7 +80,7 @@ export const templates: Template[] = [
   t('LIQ_OUTFLOW', 'liquidity_tag', 'Outflow {{change}}'),
   t('LIQ_STEADY', 'liquidity_tag', 'Steady {{change}}'),
   t('LIQ_UNKNOWN', 'liquidity_tag', 'Not read'),
-  // Wallet map: which group made the trade window's volume, docs/METHODOLOGY.md#wallets-in-the-trade-window.
+  // Wallet map: which group made the trade window's volume, docs/ARCHITECTURE.md#wallets-in-the-trade-window.
   t('WHO_LEAD', 'autopsy_strip',
     '{{lead_share}} of the {{volume}} traded since {{from}} came from {{lead}}: {{lead_wallets}} of {{wallets}} wallets.',
     '{{lead_share}} of the {{volume}} traded since {{from}} came from {{lead}}.'),

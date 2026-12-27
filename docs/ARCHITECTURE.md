@@ -1,147 +1,295 @@
-# Haircut architecture
+# Architecture
 
-One Hono server collects Solana pool observations from CoinGecko, stores them as snapshots and answers three screens. [Concept](CONCEPT.md) · [Methodology](METHODOLOGY.md) · [Run it](../README.md#run-it)
+One Hono server collects Solana pools from CoinGecko, stores them as snapshots and answers three screens. The [Concept](CONCEPT.md) says why.
 
-## Stack
+## How it works
 
-| Layer | Implementation | Purpose |
-| --- | --- | --- |
-| Runtime | Node.js 24, strict TypeScript and Hono | Shared types across the API and browser. Local Node runs server TypeScript directly. Vercel calls the same Hono app |
-| CoinGecko | Official `@coingecko/coingecko-typescript` SDK and public GeckoTerminal HTTP API | Analyst access when configured, with a keyless public fallback |
-| Storage | Drizzle and Postgres via Neon or embedded PGlite | Durable observations and transitions with shared SQL migrations |
-| Client | React, React Router, Vite and TanStack Query | Five routes, query state and dev API proxy |
-| UI | Tailwind CSS, Radix and Recharts | Controls, tables and evidence charts |
-| Media | Satori and `@resvg/resvg-js` | Server-rendered 1200 × 675 PNGs |
-| Validation | Zod | Base58-shaped Solana address inputs |
-| Deployment | Vercel static output, Hono function, daily Vercel cron and an hourly GitHub Actions call | One deployment for browser, API and hosted snapshots |
-
-## Data flow
-
-```text
-CoinGecko ──► server client (key, pacing, cache) ──► snapshot ──► Postgres
-                       │                                            │
-                       ├── trades, holders, liquidity events ──► Token Case ◄──┤
-                       └── wallet balances ──► Wallet Exposure ◄───────────────┤
-                                                              Explore Cases ◄──┘
+```mermaid
+flowchart LR
+  CG[CoinGecko API] --> C[server/coingecko.ts<br/>key, pacing, cache]
+  C --> S[Snapshot<br/>pools, state, reason]
+  S --> DB[(Postgres)]
+  DB --> E[Explore Cases<br/>and Landing]
+  DB --> T[Token Case]
+  DB --> W[Wallet Exposure]
+  C -- trades, holders, liquidity events --> T
+  C -- wallet balances --> W
 ```
 
-1. **Collect.** The collector pages through trending and new pools, adds age-sampled pools with an Analyst key and re-reads known pools in batches. It groups pools by mint and picks the [main pool](MATH_SPEC.md#pool-01).
-2. **Classify.** Rules turn the metrics and earlier observations into a state with its reason. The snapshot, its states and its transitions are written in one transaction.
-3. **Price.** Pure functions turn a reserve into the [sale return, the baseline rank and the verdict](METHODOLOGY.md#exit-cost). Explore Cases reads stored data only.
-4. **Open a case.** A Token Case adds trades, holders and liquidity events on request. Evidence that does not arrive within 4.5 seconds is shown as unavailable. A past snapshot reads the trades of its own window and goes without holders and liquidity events, because CoinGecko gives those as they stand now.
-5. **Check a wallet.** Balances are read on request and priced against the latest snapshot or a live pool read. Nothing is stored.
+1. **Collect.** Read trending and new pools, pick each token's main pool and read known pools again.
+2. **Classify.** Give each token a state and its reason. A snapshot is written in one transaction.
+3. **Price.** Pure functions turn a reserve into the dollars that come back, the rank and the verdict.
+4. **Explain.** A Token Case adds trades, holders and liquidity events on request. What does not arrive within 4.5 seconds is shown as unavailable.
 
-The local scheduler takes its interval from `SNAPSHOT_INTERVAL_MINUTES` in `.env` ahead of the inherited value. The default is 15 minutes. Set it to 0 to disable automatic collection. Restart the server after changing the value. It checks frequently and skips a snapshot if the last one is recent. On Vercel, `.github/workflows/snapshot.yml` calls `/api/cron/snapshot?scheduled=1`, once the repository variable `SNAPSHOTS` is `on`, with `CRON_SECRET` at minutes 07 and 47 each hour. Scheduled calls skip if a snapshot is less than 50 minutes old, so the second slot can recover a missed run without collecting twice in a normal hour. A scheduled request retries a transient HTTP failure once; the Vercel cron in `vercel.json` runs once a day as a fallback, the most the Hobby plan allows. Concurrent collection calls in one process reuse the active snapshot task.
+Decisions that shape it:
 
-After collection the workflow reads `/api/cases` and warns when the snapshot has no reading about six hours earlier to compare with.
+- **One door to CoinGecko.** The key, the pacing and the cache live in one file, and the browser talks to `/api` only.
+- **Rules are pure functions.** The same code runs in the app, in the frozen cases and in the tests, without a network.
+- **Parameters live in one file.** Every cutoff is in [methodology.ts](../shared/methodology.ts) with its meaning. The version is raised when results move.
+- **Text comes from templates.** No language model writes a finding. A sentence with a missing value or an untraced number is dropped.
+
+**Stack.** Node.js 24, TypeScript, Hono, Drizzle with Postgres (Neon, or embedded PGlite), React, Vite, Tailwind, Recharts, Satori for PNG cards, Vercel. Remotion animates the landing page and loads after it; it is free for individuals and organizations of up to three people, and a larger one needs a [license](https://www.remotion.dev/docs/license).
 
 ## File map
 
+Every source file, what it does and the test that reads it. `pnpm test` fails when a file is missing here.
+
+### Collect and store
+
+| File | What it does | Test |
+| --- | --- | --- |
+| [coingecko.ts](../server/coingecko.ts) | The only CoinGecko client: key, pacing, retry, cache | [coingecko-scope](../test/coingecko-scope.test.ts) |
+| [snapshot.ts](../server/snapshot.ts) | Collects and stores a snapshot | |
+| [pools.ts](../server/universe/pools.ts) | Reads pool fields and picks the main pool | [pools](../test/pools.test.ts), [coingecko-evidence](../test/coingecko-evidence.test.ts) |
+| [golden-read.ts](../server/golden-read.ts) | Reads trades and holders for the Golden state | |
+| [tracked.ts](../server/tracked.ts) | Tokens of the frozen cases, read again in every snapshot | |
+| [local-snapshot-config.ts](../server/local-snapshot-config.ts) | Interval of the local collector | |
+| [store.ts](../server/store.ts) | Queries over snapshots and tokens | [liquidity-fallback](../test/liquidity-fallback.test.ts) |
+| [client.ts](../server/db/client.ts) | Database connection, migrations and the PGlite lock | [db-startup](../test/db-startup.test.ts), [db-lock](../test/db-lock.test.ts) |
+| [schema.ts](../server/db/schema.ts) | Tables | |
+| [history.ts](../server/db/history.ts) | Removes old history | [history-retention](../test/history-retention.test.ts) |
+| [signal-storage.ts](../server/db/signal-storage.ts) | Compact form of stored signals | [signal-storage](../test/signal-storage.test.ts) |
+
+### Rules
+
+| File | What it does | Test |
+| --- | --- | --- |
+| [exit-cost.ts](../shared/exit-cost.ts) | **The formula: dollars back and the haircut** | [exit-cost](../test/exit-cost.test.ts) |
+| [exit-cost.ts](../server/lifecycle/exit-cost.ts) | Verdict, rank among active pools, study, sharpest cases | [exit-cost](../test/exit-cost.test.ts) |
+| [liquidity.ts](../server/lifecycle/liquidity.ts) | Reserve change in six hours, split into price and liquidity | [liquidity](../test/liquidity.test.ts) |
+| [zombie.ts](../server/detectors/zombie.ts) | Five signals of empty activity | [methodology](../test/methodology.test.ts) |
+| [classify.ts](../server/lifecycle/classify.ts) | Seven states | [methodology](../test/methodology.test.ts), [invariants](../test/invariants.test.ts) |
+| [flow.ts](../server/lifecycle/flow.ts) | Checks of the Golden state | [golden](../test/golden.test.ts) |
+| [holders.ts](../server/lifecycle/holders.ts) | Holder count over time | |
+| [strip.ts](../server/lifecycle/strip.ts) | Wallet groups of the trade window | [strip](../test/strip.test.ts) |
+| [traders.ts](../server/lifecycle/traders.ts) | Top wallets of the trade window | [traders](../test/traders.test.ts) |
+| [exit.ts](../server/exit.ts) | Size of a position against the reserve | [methodology](../test/methodology.test.ts) |
+| [controls.ts](../server/controls.ts) | The rules on eight established tokens | [controls](../test/controls.test.ts) |
+| [methodology.ts](../shared/methodology.ts) | Every parameter, with its meaning | [methodology](../test/methodology.test.ts) |
+
+### Serve
+
+| File | What it does | Test |
+| --- | --- | --- |
+| [api/index.ts](../api/index.ts) | Vercel entry point | |
+| [index.ts](../server/index.ts) | Local server and collection timer | |
+| [app.ts](../server/app.ts) | Routes and cache headers | [api](../test/api.test.ts) |
+| [security.ts](../server/security.ts) | Origin check, rate limits, security headers | [security](../test/security.test.ts) |
+| [cases.ts](../server/views/cases.ts) | Data of Explore Cases and Landing | |
+| [case.ts](../server/views/case.ts) | Data of a Token Case | |
+| [cached.ts](../server/views/cached.ts), [read-cache.ts](../server/read-cache.ts) | Shared reads, dropped when the data changes | [read-cache](../test/read-cache.test.ts) |
+| [wallet.ts](../server/wallet.ts) | Wallet Exposure | [wallet](../test/wallet.test.ts) |
+| [icons.ts](../server/icons.ts) | Token images: CoinGecko, then onchain metadata, then a monogram | [security](../test/security.test.ts) |
+| [templates.ts](../server/copy/templates.ts) | All wording of findings | [copy](../test/copy.test.ts) |
+| [narratives.ts](../server/copy/narratives.ts) | Picks the values a sentence needs | [copy](../test/copy.test.ts) |
+| [render.ts](../server/copy/render.ts) | Fills a sentence and drops it when a check fails | [copy](../test/copy.test.ts) |
+| [card.ts](../server/media/card.ts) | PNG cards and X drafts | [exit-cost](../test/exit-cost.test.ts) |
+| [unfurl.ts](../server/media/unfurl.ts) | Share page with preview tags | [unfurl](../test/unfurl.test.ts) |
+
+### Shared by server and browser
+
+| File | What it does | Test |
+| --- | --- | --- |
+| [types.ts](../shared/types.ts) | Shapes of the API | |
+| [links.ts](../shared/links.ts) | Links to Solscan, GeckoTerminal and CoinGecko, built only from valid addresses | [links](../test/links.test.tsx) |
+| [share.ts](../shared/share.ts) | Length and footer of a post | [unfurl](../test/unfurl.test.ts), [coin](../test/coin.test.ts) |
+| [marks.ts](../shared/marks.ts) | Marks measured values inside a sentence | [copy](../test/copy.test.ts) |
+| [participants.ts](../shared/participants.ts) | Position of a wallet on the map | |
+| [icons.ts](../shared/icons.ts) | Host and time limit of token images | |
+
+### Browser
+
+| File | What it does | Test |
+| --- | --- | --- |
+| [main.tsx](../web/src/main.tsx) | Routes: `/`, `/cases`, `/case/{mint}`, `/wallet`, `/method` | |
+| [Landing.tsx](../web/src/screens/Landing.tsx) | The bet, the story of one pool, all pools as coins | |
+| [Cases.tsx](../web/src/screens/Cases.tsx) | Explore Cases | |
+| [TokenCase.tsx](../web/src/screens/TokenCase.tsx) | Token Case | |
+| [Wallet.tsx](../web/src/screens/Wallet.tsx) | Wallet Exposure | |
+| [Method.tsx](../web/src/screens/Method.tsx) | Method page | |
+| [guess.tsx](../web/src/components/guess.tsx) | The guess game and its X draft | [coin](../test/coin.test.ts) |
+| [cut-scene.tsx](../web/src/components/cut-scene.tsx) | Remotion animation of the cut | |
+| [coin.tsx](../web/src/components/coin.tsx) | The coin, cut to the exact share | [coin](../test/coin.test.ts) |
+| [exit.tsx](../web/src/components/exit.tsx) | Cut bar, dollars, verdict badge, case cards | |
+| [pool.tsx](../web/src/components/pool.tsx) | Reserve chart, wallet map, top wallets, transactions | |
+| [search.tsx](../web/src/components/search.tsx) | Token search | |
+| [share.tsx](../web/src/components/share.tsx) | Share dialog | |
+| [shell.tsx](../web/src/components/shell.tsx) | Header, tabs, theme button, footer | |
+| [common.tsx](../web/src/components/common.tsx) | Avatar, section, tooltip and empty state | |
+| [loading.tsx](../web/src/components/loading.tsx) | Loading panel | [loading](../test/loading.test.tsx) |
+| [external.tsx](../web/src/components/external.tsx) | Buttons to explorers | [links](../test/links.test.tsx) |
+| [coingecko-attribution.tsx](../web/src/components/coingecko-attribution.tsx) | CoinGecko attribution | |
+| [button.tsx](../web/src/components/ui/button.tsx), [dialog.tsx](../web/src/components/ui/dialog.tsx), [input.tsx](../web/src/components/ui/input.tsx), [tooltip.tsx](../web/src/components/ui/tooltip.tsx) | Base controls | |
+| [api.ts](../web/src/lib/api.ts) | Requests to `/api` | |
+| [wallet.ts](../web/src/lib/wallet.ts) | Read-only wallet connection | [security](../test/security.test.ts) |
+| [format.ts](../web/src/lib/format.ts) | Dollars, percent, dates, attributed post | [format](../test/format.test.ts) |
+| [story.ts](../web/src/lib/story.ts), [scroll.ts](../web/src/lib/scroll.ts) | Scroll position of the landing story, links to a section | |
+| [theme.ts](../web/src/lib/theme.ts), [theme.js](../web/public/theme.js) | Light and dark theme | |
+| [chart-width.ts](../web/src/lib/chart-width.ts), [utils.ts](../web/src/lib/utils.ts) | Small helpers | |
+| [globals.css](../web/src/styles/globals.css) | Colors, type and motion | |
+
+### Scripts and data
+
+| File | What it does | Test |
+| --- | --- | --- |
+| [snapshot.ts](../scripts/snapshot.ts) | `pnpm snapshot`: collect once | |
+| [cases.ts](../scripts/cases.ts), [freeze-case.ts](../scripts/freeze-case.ts), [replay-cases.ts](../scripts/replay-cases.ts) | Freeze a real observation and replay it | [cases](../test/cases.test.ts) |
+| [controls.ts](../scripts/controls.ts) | `pnpm validate:controls`: score the established tokens | |
+| [invariants.ts](../scripts/invariants.ts) | The [state rules](#states-under-the-verdict) written a second time, to check the first | [invariants](../test/invariants.test.ts) |
+| [check-formats.ts](../scripts/check-formats.ts), [link-check.ts](../scripts/link-check.ts) | Compare page, card and post; open every external link | |
+| [usage.ts](../scripts/usage.ts), [cache-audit.ts](../scripts/cache-audit.ts), [storage-audit.ts](../scripts/storage-audit.ts) | CoinGecko credits, response sizes, database size | |
+| [audit-mobile.mjs](../scripts/audit-mobile.mjs) | Screens at phone and desktop sizes | |
+| [coingecko-mcp.mjs](../scripts/coingecko-mcp.mjs) | Starts the CoinGecko MCP server for a coding agent on Windows | |
+| [validation/](../validation) | Frozen cases, control recordings and results | |
+| [drizzle/](../drizzle) | SQL migrations | |
+| [snapshot.yml](../.github/workflows/snapshot.yml) | Hourly collection for the hosted app | |
+| [docs.test.ts](../test/docs.test.ts), [post.ts](../test/post.ts) | Check of these documents; helper for post length | |
+
+## The rules
+
+Version `v0.14`. The cutoffs are judgment values and are not calibrated.
+
+### Sale and haircut
+
+**S** is the sale in dollars and **Q** is half of the main pool's `reserve_in_usd`.
+
 ```text
-api/index.ts          hosted entry point
-server/app.ts         routes, caching headers, rate limits
-server/coingecko.ts   the only CoinGecko client: key, pacing, retry, LRU
-server/snapshot.ts    collection and storage of a snapshot
-server/universe/      pool normalization and the main pool
-server/detectors/     Zombie signals
-server/lifecycle/     state, liquidity flow, exit cost, wallet groups, top wallets
-server/views/         Explore Cases, Token Case and their cached reads
-server/wallet.ts      Wallet Exposure
-server/copy/          text templates and their checks
-server/media/         PNG cards, X drafts, share pages
-server/db/            schema, client, history retention
-shared/               sale formula, parameters, types, links; used by server and browser
-web/src/screens/      Landing, Cases, TokenCase, Wallet, Method
-web/src/components/   exit bars and verdicts, pool evidence, search, share dialog
-scripts/              snapshot, frozen cases, controls and audits
-validation/           frozen cases and controls
-test/                 unit, contract and documentation tests
+return      = S × Q ÷ (Q + S)
+haircut     = S ÷ (Q + S)
+price after = (Q ÷ (Q + S))² of the price before
 ```
+
+| Pool | Reading |
+| --- | --- |
+| PumpSwap, Raydium AMM, Raydium CP | Exact before fees, given the reported reserve |
+| Orca, Raydium CLMM, Meteora and others | Rough, shown with a notice and left out of every comparison |
+| Launch curve, or no reserve | Unavailable |
+
+Swap fees, transfer taxes and routes through other pools are not included. The result has not been compared with executed sales.
+
+**Baseline.** A token is compared with up to 100 active constant-product pools of the same snapshot. A pool joins by its state, never by what it returns. Active states need $1,000 of reserve, so part of the gap between active and dead pools comes from the rule. **Study.** The same sale in every constant-product pool: the median of active pools against dead ones.
+
+### Main pool
+
+The largest pool with trades in 24 hours and at least 5% of the token's largest reserve. Without one, the pool with the largest reserve.
+
+### Pool change
+
+The reserve against the same pool about six hours earlier. A move of 10% is Inflow or Outflow. Swaps alone move a constant-product reserve with the square root of the price, so the rest of the change, beyond 5%, is liquidity added or removed. A changed pool or a missing reading gives Unknown.
+
+### Verdict
+
+The first row that fits decides.
+
+| Verdict | When |
+| --- | --- |
+| Dead / Zombie | State Zombie or Dormant |
+| Not enough data | State Unknown |
+| Draining / Trap | Liquidity removed, Outflow, state Declining, or $1,000 is more than 35% of the reserve |
+| Healthy | None of the above |
+
+### States under the verdict
+
+Checked from top to bottom. Exact values are in [methodology.ts](../shared/methodology.ts).
+
+| State | When |
+| --- | --- |
+| Unknown | No reserve or 24h trade count |
+| Dormant | No trade in 24h |
+| Unknown | Reserve under `minLifecycleReserve`, or under `minTrades24h` trades |
+| Zombie | `zombieScore` of five signals fire |
+| Reviving | Before: Dormant, Declining, or no earlier state and 18h without volume. Now: the 6h hourly rate is `revivalRate` times the earlier 18h, or volume returned after silence. Also `revivalWallets` of the day's wallets in the last 6h and an age of `revivalAgeHours` |
+| Declining | Reserve `reserveDrop` below its high of `reserveWindowHours`. Or, from `declineAgeHours` of age, the 6h rate at or under `declineRate` of the 24h rate in two readings in a row. It stays until the rate is above `declineHoldRate` |
+| Golden | Alive, passed six checks on trades and holders, and its large entries still held at the next snapshot. A failed check returns it to Alive |
+| Alive | Everything else |
+
+| Zombie signal | Value, over 24h |
+| --- | --- |
+| Repeating trades | Trades ÷ wallets |
+| Same wallets buy and sell | (Buyers + sellers − wallets) ÷ wallets |
+| Top five wallets dominate | Their volume ÷ volume of the trades read |
+| Turnover above liquidity | Volume ÷ reserve |
+| No new wallets | Wallets of the last 6h ÷ wallets of 24h, while volume holds and the pool is a day old |
+
+A signal without its input is empty, not failed. A snapshot holds no single trades, so the top-five signal is empty there and the score reaches 4 at most.
+
+### Wallets in the trade window
+
+A Token Case reads the main pool's last 24 hours of trades, up to 1,000. Each wallet joins one group by what it did: a large entry held, bought and sold, bought only, sold only. An address is a route, not a person.
+
+### Wallet Exposure
+
+The 20 largest tokens of a wallet, each sold on its own into its main pool. SOL, stablecoins and tokens with under $1,000 in all pools are left out and counted in the notes. Totals include only positions with an estimate. Staked, lent and LP positions are not in the balances.
+
+### Text and cards
+
+Wording lives in [templates.ts](../server/copy/templates.ts). A sentence is dropped when a value is missing, when a number is not one of its measured values, or when it holds a forbidden word such as scam or rug. A Token Case exports three PNG cards with an X draft: the sale, the pool reserve and the wallet map. The landing page has a text draft only. Wallet Exposure exports nothing.
+
+## API
+
+| Endpoint | Answer |
+| --- | --- |
+| `GET /api/cases` | Study, verdict counts, ready cases and established tokens |
+| `GET /api/tokens` | Tokens of the newest snapshot, for search |
+| `GET /api/tokens/{mint}` | One case. `snapshot` opens a stored reading |
+| `GET /api/tokens/{mint}/share` | PNG and X draft. `topic` is `exit`, `liquidity` or `wallets` |
+| `GET /api/tokens/{mint}/icon` | Token image |
+| `GET /api/share/token/{mint}`, `…/card.png` | Share page and its image |
+| `POST /api/wallet` | Wallet Exposure. Body `{"address": "…"}`; the address is not returned |
+| `POST /api/snapshots/refresh` | Collection, local only |
+| `GET /api/cron/snapshot` | Collection, needs `CRON_SECRET` |
 
 ## CoinGecko API and caching
 
-Successful responses are held in a process-local LRU of up to 2,000 entries. The cache key is the API mode, upstream path and normalized query. Identical pending calls share a promise. Analyst has up to four requests in flight with 150 ms between starts. Public calls are serial with 2.6 seconds between starts. Both modes back off on rate limits. Runtime instances keep independent caches. Postgres persists product observations independently of the response TTLs. [Implementation](../server/coingecko.ts)
+With an Analyst key, up to four requests run at once, 150 ms apart. Without one, the public GeckoTerminal API is read one request at a time, 2.6 seconds apart. Both back off on rate limits. `pnpm usage` shows the credits left. What each endpoint gives the reader is in the [README](../README.md#how-coingecko-api-is-used).
 
-Successful collection records outbound CoinGecko attempts in snapshot `payload.requests` and returns `requests` from the collection endpoint. The count includes retries and enrichment and excludes cache hits and reads started by visitor requests. Older snapshots wrote a zero placeholder. `pnpm usage` reads account-wide CoinGecko credits across all keys and workloads.
-
-| API call | Cache TTL | Access or caller |
-| --- | --- | --- |
-| `/onchain/networks/solana/trending_pools`, `new_pools` and `pools/multi/{pools}` | 5 min | Snapshot collector |
-| `/onchain/pools/megafilter` | 5 min | Snapshot collector with Analyst |
-| `tokens/{mint}/pools` | 10 min | Token Case and Wallet Exposure when resolving an unsnapshotted mint |
-| `/onchain/wallets/{address}/balances` | 10 min, cached without the address | Wallet Exposure with Analyst |
-| `pools/{pool}/trades/range`, `pools/{pool}/trades` | 5 min, 6 h for a past snapshot | Token Case and the Golden check |
-| `pools/{pool}/liquidity_events` | 30 min | Token Case with Analyst |
-| `tokens/{mint}/info` | 6 hours | Metadata enrichment |
-| `tokens/{mint}/holders_chart` | 60 min | Golden check with Analyst |
-| `tokens/{mint}/top_holders` | 60 min | Token Case with Analyst |
-| `/key` | No useful cross-run cache | One request in the Analyst quota CLI, which exits after printing usage |
-
-Short paths in the table are relative to `/onchain/networks/solana`. Keyless mode maps `/onchain/…` to the public GeckoTerminal endpoint. The browser uses the application API. [What each endpoint gives the reader](../README.md#how-coingecko-api-is-used)
-
-## Application API
-
-| Endpoint | Behavior |
+| Data | Cached for |
 | --- | --- |
-| `GET /api/cases` | The study, verdict counts, ready cases and control coins |
-| `GET /api/tokens` | Symbol, name, mint, image and verdict of every token in the newest snapshot, for search |
-| `GET /api/tokens/{mint}` | One case: sale return now and earlier, baseline, verdict, reserve history, wallets, transactions. `snapshot` opens a stored observation |
-| `GET /api/tokens/{mint}/share` | PNG and X draft. `topic` is `exit`, `liquidity` or `wallets`; `snapshot` pins the reading |
-| `GET /api/share/token/{mint}`, `…/card.png` | Public share page with Open Graph tags, and its image |
-| `GET /api/tokens/{mint}/icon` | Token image, see [Token icons](#token-icons) |
-| `POST /api/wallet` | Body `{"address": "…"}`, an address or an explorer link. 400 for an invalid address. The address is not returned |
-| `POST /api/snapshots/refresh`, `GET /api/cron/snapshot` | Collection. Refresh is local only, 4 an hour. The cron needs `CRON_SECRET` |
+| Pools, for a snapshot | 5 min |
+| Trades | 5 min, 6 h for a past snapshot |
+| Pools of one token | 10 min |
+| Wallet balances | 10 min, under a hash of the address |
+| Liquidity events | 30 min |
+| Holders | 60 min |
+| Token details | 6 h |
 
-`/api/cases` and `/api/tokens` are fresh for 20 minutes at the edge and two minutes in the browser, with a weak ETag. 
-
-## External links
-
-[shared/links.ts](../shared/links.ts) builds every link to Solscan, GeckoTerminal and CoinGecko, and only from an address or signature that decodes to the right length.
-
-## Token icons
-
-Every avatar tries three sources in order: the `image` stored with the token, `/api/tokens/{mint}/icon`, then a monogram drawn in the browser. A source that fails or does not load within `iconTimeoutMs` (6 s) counts as failed. CoinGecko image URLs are rewritten from `coin-images.coingecko.com` to `assets.coingecko.com`, which serves the same paths. On networks without working IPv6 the first host never answers, and this left avatars empty.
-
-The icon route tries:
-
-1. The stored CoinGecko image.
-2. CoinGecko's token record (`/onchain/networks/solana/tokens/{mint}`, 24 h).
-3. The token's onchain metadata. This is the Token-2022 metadata extension or the Metaplex metadata account, read with `@solana/kit` from `SOLANA_RPC_URL` (public mainnet RPC by default). The route uses the `image` of that metadata JSON.
-
-Images on CoinGecko, `gmgn.ai` or `pbs.twimg.com` get a redirect. Images on IPFS (through the Pinata and Filebase gateways, since `ipfs.io` no longer serves files), Arweave or Irys are fetched by the server and served from the app's origin. Any other host gets an SVG monogram.
-
-A CoinGecko image found this way is saved to `tokens.image`. Results are cached 6 h in memory, and at most four onchain lookups run at once. In the snapshot of 2026-12-12, 251 of 3,366 tokens had no CoinGecko image. In a sample of 30 of them, 8 pointed to `gmgn.ai`, `pbs.twimg.com` or Irys, 2 to unusable links and 5 to metadata without an image.
+**Collection.** Locally every `SNAPSHOT_INTERVAL_MINUTES`, 15 by default, 0 to stop. Hosted, GitHub Actions calls the cron route each hour with a second slot for a missed run, once the repository variable `SNAPSHOTS` is `on`. Vercel's daily cron is the fallback.
 
 ## Security and privacy
 
-The [track brief](BRIEF.md#what-to-submit) disqualifies leaked API keys, and its access terms forbid sharing the key or working around rate limits. Wallet Exposure handles visitors' addresses. Each control below is tested in [security.test.ts](../test/security.test.ts), which runs in `pnpm test`.
+Each row is checked in [security.test.ts](../test/security.test.ts).
 
-| Requirement | Control | Test |
-| --- | --- | --- |
-| Never commit API keys (brief) | `.env` and `/data/` are ignored. `.env.example` keeps `COINGECKO_API`, `DATABASE_URL` and `CRON_SECRET` empty. No tracked file holds a `CG-` key or a database URL with a password | `repository hygiene` |
-| The key stays private (access terms) | Only the server reads `COINGECKO_API`. Browser code reads no environment and calls no CoinGecko host. The browser talks to `/api` only (`connect-src 'self'`) | `keeps the key on the server` |
-| No one else spends the key (access terms) | Write routes accept the app's own origin only, matched exactly, so `localhost.example.com` fails. Wallet Exposure accepts `application/json` only, which other sites cannot send without a CORS preflight that fails. Limits: 6 checks a minute and 60 a day per connection, 2,000 a day overall. Hosted collection runs only on the cron with `CRON_SECRET`. All CoinGecko calls go through the shared, paced client, which requires Solana-scoped market paths or `networks=solana` for Pool Megafilter and wallet balances. Both upstream transports reject redirects | `API key protection` |
-| Wallet addresses stay private | The address travels in a POST body, never a URL. It is not returned, logged or stored in the database. Balances are read past the shared response cache and kept 10 minutes under a SHA-256 of the address, without the address. Upstream errors are reduced to their status. The connection asks only for the public address: no signature, no transaction, nothing in browser storage. Rate limits key on a hash of the IP | `wallet privacy` |
-| No content from token creators runs in the app | The browser loads images only from CoinGecko and two platform CDNs (page CSP). The server reads metadata and images only from IPFS gateways, Arweave and Irys over https, without redirects, within 5 s, up to 64 KB of JSON or 256 KB of image. It serves only PNG, JPEG, WebP, GIF or AVIF, checked by their first bytes, never SVG. Monograms contain only letters and digits | `token icons` |
-| Pages resist injection and framing | Page CSP: scripts, styles, fonts and requests from the app only, images from the icon hosts. API responses: `nosniff`, `no-referrer`, `DENY` framing and `default-src 'none'` | `sends protective headers`, `allows page images from the icon hosts only` |
+| Promise | How |
+| --- | --- |
+| The key stays private | Only the server reads `COINGECKO_API`. No tracked file holds a key |
+| No one else spends it | Write routes accept the app's own origin. Wallet checks: 6 a minute and 60 a day per connection, 2,000 a day in total. The client accepts Solana paths only |
+| Wallet addresses stay private | Sent in a POST body. Never logged, stored, returned or put in a URL. No signature |
+| Token creators run nothing here | Images come from known hosts, are checked by their first bytes, and are never SVG |
+| Pages resist injection | Scripts, styles, fonts and requests from the app only |
 
-Not covered: in-memory limits and caches are per process, so several serverless instances each keep their own; a shared store would make them global. Rate-limit keys trust `x-forwarded-for`, which Vercel sets and a direct local client can change.
+Limits and caches are per process, so several hosted instances each keep their own.
 
 ## Storage
 
-| Table | Data |
+| Table | Holds |
 | --- | --- |
-| `tokens` | Mint, main pool, name, symbol, launchpad, DEX, sector, timestamps, sources and optional metadata |
-| `snapshots` | Timestamp, access mode, trending mints, upstream errors and the methodology version that classified it (from migration `0002`; older rows have none) |
-| `token_states` | Snapshot ID, mint, state, rule code, score, trending rank, signal evidence, metric windows and generated reason |
-| `transitions` | Mint, timestamp, previous state, next state and reason |
-| `reports` | Editions of the removed Daily Research screen. Kept, no longer written |
-| `event_evidence` | Evidence of moves recorded before 2026-12-28. Kept, no longer written |
+| `tokens` | Mint, main pool, name, image and other details |
+| `snapshots` | Time, access mode, errors and the rule version |
+| `token_states` | State, reason, signals and metrics of a token in a snapshot |
+| `transitions` | State changes |
+| `reports`, `event_evidence` | Kept from Token Pulse, no longer written |
 
-**Hosted storage.** The historical sample averaged about 2.2 KB per token state with indexes. New signal evidence uses tuples, and historical JSON objects remain readable. `token_states` has indexes by snapshot, mint and time, and time alone. By default the collector keeps up to 350,000 states within 35 days. With `HOSTED_DAILY_HISTORY=1`, the collector also deletes states belonging to superseded UTC-day snapshots, anchored to the latest collection. It keeps snapshot headers, transitions, reports and metadata. Old comparisons and pinned evidence depend on which observations survive. The local PGlite path keeps its existing history policy. [Storage code](../server/db/history.ts)
+History is kept for 35 days, and on a hosted database up to 350,000 token states. `HOSTED_DAILY_HISTORY=1` thins days older than 72 hours to one snapshot. PGlite allows one process, so [client.ts](../server/db/client.ts) locks its directory. Scripts work on a copy through `PGLITE_DIR`.
 
+## What is checked
 
-Signal evidence, state reasons and transition reasons are stored at the snapshot. Every other sentence is generated on request with a seed of subject and snapshot time, so a repeat request reads the same.
+| Question | Result |
+| --- | --- |
+| Is the arithmetic right? | Hand-worked pools and limits pass. Not compared with executed sales |
+| Do real observations reproduce? | 11 of 11 frozen cases |
+| Are the state rules coded right? | A second version of the state rules agrees on 6,000 boundary inputs and every frozen case |
+| Do they stay quiet on healthy markets? | 8 of 8 established tokens, from JUP to ORCA. Expectations were hashed before scoring. The first run gave 7 of 8 and led to a rule fix |
+| Is a state right in the eyes of a person? | Not checked, no hand labels |
+| Does a state predict what comes next? | Not supported in [forward tests](https://github.com/cByteRun/coingecko-long-tail-analytics/blob/main/docs/VALIDATION_FORWARD.md), so Haircut makes no forecast |
 
-
-On Neon startup, one query checks the latest applied migration against the bundled journal. Drizzle runs the migrator when the journal is missing or behind. If hosted initialization fails, the API returns HTTP 503, closes the failed pool and retries initialization on a later request. Local PGlite runs the migrator on startup. PGlite has no lock of its own, and a second process on the same directory overwrites the first one's WAL, so the next start finds no valid checkpoint. [client.ts](../server/db/client.ts) writes `<directory>.lock` with the owner's PID and stops a second process with an error. Scripts take `PGLITE_DIR=<copy>` made while the server is stopped. On SIGINT or SIGTERM the server closes PGlite, which writes a shutdown checkpoint. [Schema](../server/db/schema.ts) · [v0 methodology](METHODOLOGY.md) · [Validation](VALIDATION.md)
+A change that moves a frozen case fails `pnpm test`. When it is intended, run `pnpm validate:replay --write` and say why in the commit.

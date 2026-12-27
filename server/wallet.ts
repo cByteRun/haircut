@@ -15,7 +15,7 @@ import { rowsWithFlow } from './views/cases.ts';
 
 /**
  * Wallet Exposure: a wallet's Solana tokens, what selling each position into its main pool returns, and which pools are
- * draining. See docs/METHODOLOGY.md#wallet-exposure. Read-only: an address in, no signature, nothing stored.
+ * draining. See docs/ARCHITECTURE.md#wallet-exposure. Read-only: an address in, no signature, nothing stored.
  */
 
 /** An address typed or pasted as a link (Solscan, Solana Explorer, SolanaFM, Phantom profile …). Null when none is found. */

@@ -9,7 +9,7 @@ import { liquidityFlow } from '../server/lifecycle/liquidity.ts';
 import { caseShare } from '../server/media/card.ts';
 import { readCases, replay } from '../scripts/cases.ts';
 
-/** Exit cost, docs/METHODOLOGY.md#exit-cost. Synthetic pools, plus the frozen real cases where named. */
+/** Exit cost, docs/ARCHITECTURE.md#sale-and-haircut. Synthetic pools, plus the frozen real cases where named. */
 const asOf = '2026-12-19T07:48:00.000Z';
 const at = { asOf, snapshotId: 1 };
 const row = (mint: string, state: State, reserveUsd: number | null, dex = 'pumpswap') =>

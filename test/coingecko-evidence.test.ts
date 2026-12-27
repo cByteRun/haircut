@@ -5,7 +5,7 @@ import { flowsOf } from '../server/lifecycle/liquidity.ts';
 import { mainPool, normalizeList } from '../server/universe/pools.ts';
 import type { TokenRow } from '../shared/types.ts';
 
-/** From CoinGecko pool fields to the main pool, its reserve change and its state. Titles carry the MATH_SPEC row ID. */
+/** From CoinGecko pool fields to the main pool, its reserve change and its state. */
 
 const now = { id: 42, asOf: new Date('2026-12-15T12:00:00Z') };
 const then = { id: 41, asOf: new Date('2026-12-15T06:00:00Z') };
@@ -33,7 +33,7 @@ function observations(data: ReturnType<typeof responseRow>[]): TokenRow[] {
   }));
 }
 describe('CoinGecko pool responses, including adversarial ones', () => {
-  it('POOL-01 selects an active representative pool without substituting a dust pool', () => {
+  it('selects an active representative pool without substituting a dust pool', () => {
     const idle = responseRow(1, 1, 100000, 1, false);
     const dust = responseRow(1, 2, 4999);
     const eligible = responseRow(1, 3, 5000);
@@ -43,7 +43,7 @@ describe('CoinGecko pool responses, including adversarial ones', () => {
     expect(mainPool(normalizeList({ data: [dust, idle] }))?.pool).toBe(pool(1));
   });
 
-  it('POOL-01 takes activity and reserve from one pool even when an idle pool reports more volume', () => {
+  it('takes activity and reserve from one pool even when an idle pool reports more volume', () => {
     const idle = responseRow(1, 1, 100000, 1, false);
     const active = responseRow(1, 2, 50000);
     idle.attributes.volume_usd.h24 = '9000000';
@@ -55,7 +55,7 @@ describe('CoinGecko pool responses, including adversarial ones', () => {
     }
   });
 
-  it('POOL-01 treats omitted swap counts as unread activity even with reported wallets and volume', () => {
+  it('treats omitted swap counts as unread activity even with reported wallets and volume', () => {
     const large = responseRow(1, 1, 100000);
     const small = responseRow(1, 2, 50000);
     const { buyers, sellers, unique_traders } = large.attributes.transactions.h24;
@@ -66,14 +66,14 @@ describe('CoinGecko pool responses, including adversarial ones', () => {
     expect(mainPool([unread, active])?.pool).toBe(pool(2));
   });
 
-  it('LIQ-01 leaves a mint unread when the same pool address appears under a different mint', () => {
+  it('leaves a mint unread when the same pool address appears under a different mint', () => {
     const earlier = observations([responseRow(1, 1, 40000)]);
     const current = observations([responseRow(2, 1, 60000)]);
     const flows = flowsOf(current, { asOf: then.asOf, rows: earlier }, now.asOf);
     expect(flows.get(mint(2))).toMatchObject({ level: 'Unknown', reserveBefore: null, reserveNow: 60000, change: null });
   });
 
-  it('LIQ-01 uses the earlier reserve as the base even when the same dollars return', () => {
+  it('uses the earlier reserve as the base even when the same dollars return', () => {
     const base = observations([responseRow(1, 1, 100000)]);
     const lower = observations([responseRow(1, 1, 50000)]);
     const later = new Date(+now.asOf + (+now.asOf - +then.asOf));
@@ -85,7 +85,7 @@ describe('CoinGecko pool responses, including adversarial ones', () => {
     });
   });
 
-  it('LIQ-02 preserves a measured Outflow when CoinGecko omits the price needed to infer LP change', () => {
+  it('preserves a measured Outflow when CoinGecko omits the price needed to infer LP change', () => {
     const [earlier] = observations([responseRow(1, 1, 100000)]);
     const missingPrice = responseRow(1, 1, 60000);
     missingPrice.attributes.base_token_price_usd = '';
@@ -94,14 +94,14 @@ describe('CoinGecko pool responses, including adversarial ones', () => {
     expect(flow).toMatchObject({ level: 'Outflow', change: -0.4, price: null, depth: null, lp: null });
   });
 
-  it('LIQ-02 detects price-masked depth loss in a pool with flat reported reserve', () => {
+  it('detects price-masked depth loss in a pool with flat reported reserve', () => {
     const earlier = observations([responseRow(1, 1, 80000, 1)]);
     const current = observations([responseRow(1, 1, 80000, 4)]);
     const flow = flowsOf(current, { asOf: then.asOf, rows: earlier }, now.asOf).get(mint(1));
     expect(flow).toMatchObject({ level: 'Steady', change: 0, price: 1, depth: -0.5, lp: 'removed' });
   });
 
-  it('STATE-02 distinguishes omitted transaction counts from explicitly zero swaps', () => {
+  it('distinguishes omitted transaction counts from explicitly zero swaps', () => {
     const idle = responseRow(1, 1, 100000, 1, false);
     const omitted = { ...idle, attributes: { ...idle.attributes, transactions: {} } };
     const [unread, dormant] = normalizeList({ data: [omitted, idle] });
@@ -110,7 +110,7 @@ describe('CoinGecko pool responses, including adversarial ones', () => {
     expect(state(dormant)).toMatchObject({ state: 'Dormant', code: 'STATE_DORMANT' });
   });
 
-  it('STATE-01 counts concentration in the trade audit without changing the snapshot score', () => {
+  it('counts concentration in the trade audit without changing the snapshot score', () => {
     const [row] = normalizeList({ data: [responseRow(1, 1, 100000)] });
     const stored = classify(row.metrics, null, row.poolCreatedAt, +now.asOf, 'test');
     const trades = [600, 300, 50, 20, 10, 10, 10].map((usd, index) => ({

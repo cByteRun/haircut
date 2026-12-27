@@ -4,7 +4,7 @@ import { say, slot } from '../copy/render.ts';
 
 /**
  * Who made the trade window's volume, by what each wallet did in it. Describes observed trading and names no role.
- * docs/METHODOLOGY.md#wallets-in-the-trade-window.
+ * docs/ARCHITECTURE.md#wallets-in-the-trade-window.
  */
 
 const groupName: Record<WhoGroup, string> = {

@@ -6,7 +6,7 @@ import { check } from '../server/copy/render.ts';
 import { flowLevel, flowWindowOk, liquidityFlow, splitChange } from '../server/lifecycle/liquidity.ts';
 
 /**
- * Liquidity Flow, docs/METHODOLOGY.md#liquidity-flow: the cutoffs fire at their parameters, the price and depth split
+ * Liquidity Flow, docs/ARCHITECTURE.md#pool-change: the cutoffs fire at their parameters, the price and depth split
  * holds the constant-product identity, and a changed pool is not read.
  * All metrics here are synthetic.
  */

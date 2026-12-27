@@ -1,4 +1,4 @@
-/** Methodology v0. Thresholds are heuristics and need calibration on validation/labels.csv. See docs/METHODOLOGY.md#parameters. */
+/** Methodology v0. Thresholds are judgment values and are not calibrated. The rules that use them: docs/ARCHITECTURE.md#the-rules. */
 export const methodology = {
   version: 'v0.14',
   /** Below this reserve, rolling trades cannot establish the current state of an active pool. */
@@ -49,7 +49,7 @@ export const methodology = {
   /** Reference position of Exit Capacity, read by the controls and the Golden check. */
   positionProbeUsd: 1000,
   /**
-   * Exit cost, docs/METHODOLOGY.md#exit-cost: what a `saleUsd` sale returns from the main pool. The baseline is a
+   * Exit cost, docs/ARCHITECTURE.md#sale-and-haircut: what a `saleUsd` sale returns from the main pool. The baseline is a
    * reproducible sample of at most `baselinePools` active constant-product pools of the same snapshot, chosen by state
    * and never by depth; a comparison needs `minPools`. `cases` ready cases are shown on Explore Cases.
    */
@@ -57,7 +57,7 @@ export const methodology = {
   /** Keyless liquidity events: reserve changes of at least this share between snapshots. */
   liquidityEvent: 0.1,
   /**
-   * Liquidity Flow, docs/METHODOLOGY.md#liquidity-flow: the main-pool reserve against the same pool's reading `hours`
+   * Liquidity Flow, docs/ARCHITECTURE.md#pool-change: the main-pool reserve against the same pool's reading `hours`
    * earlier (the stored snapshot nearest that time, at most `toleranceHours` off). Inflow at a change of at least `move`,
    * Outflow at −`move` or below, Steady between. On a constant-product pool (`liquidityPools`) the change is split into the
    * part the price move explains and the depth part; depth beyond ±`lpMove` reads as liquidity added or removed.
@@ -67,18 +67,18 @@ export const methodology = {
   /** CoinGecko DEX ids of constant-product pools, where the reserve splits into a price part and a depth part. */
   liquidityPools: ['pumpswap', 'raydium', 'raydium-cp'],
   /**
-   * Wallet map, docs/METHODOLOGY.md#wallets-in-the-trade-window: a wallet group leads when it made at least `leadShare`
+   * Wallet map, docs/ARCHITECTURE.md#wallets-in-the-trade-window: a wallet group leads when it made at least `leadShare`
    * of the trade window's volume; the map draws the `mapWallets` busiest wallets. Text and charts only.
    */
   strip: { leadShare: 0.5, mapWallets: 150 },
   /**
-   * Trades read by a Token Case from CoinGecko `trades/range`, docs/METHODOLOGY.md#wallets-in-the-trade-window: the last
+   * Trades read by a Token Case from CoinGecko `trades/range`, docs/ARCHITECTURE.md#wallets-in-the-trade-window: the last
    * `hours`, at most `pages` pages of 100 trades, newest first. When the range cannot be read, the latest-trades sample
    * is used and named as a sample.
    */
   tradeWindow: { hours: 24, pages: 10 },
   /**
-   * Top wallets of the window, docs/METHODOLOGY.md#wallets-in-the-trade-window: wallets listed, by window volume. A wallet
+   * Top wallets of the window, docs/ARCHITECTURE.md#wallets-in-the-trade-window: wallets listed, by window volume. A wallet
    * whose net (bought − sold) is within `evenShare` of its own window volume bought and sold about the same.
    */
   traders: { rows: 8, evenShare: 0.05 },
@@ -87,7 +87,7 @@ export const methodology = {
   /** Hosted daily retention keeps all observations for at least 72h and one snapshot per older UTC day. */
   history: { days: 35, hostedRows: 350_000, hostedHotHours: 72 },
   /**
-   * Golden (v0.14), docs/METHODOLOGY.md#golden-setup-and-confirmation. Two steps, so one burst of trades cannot make a token Golden.
+   * Golden (v0.14), docs/ARCHITECTURE.md#states-under-the-verdict. Two steps, so one burst of trades cannot make a token Golden.
    * Golden Setup: a token that would read Alive passes all six checks on the trades of the last `flowHours` read from
    * CoinGecko `trades/range` (every page, at most `pages`) and the holder count from `holders_chart`:
    *   signals  — at most `maxSignals` Zombie signals;
@@ -102,7 +102,7 @@ export const methodology = {
    * trades since the setup) and the reserve is no more than `reserveDrop` below the previous reading. Each later snapshot
    * repeats that check; the first failure returns the token to Alive.
    * Reads: Analyst key only. At most `candidates` tokens a snapshot, a token's setup read at most every `setupEveryMinutes`.
-   * Uncalibrated: values set from the product brief, to be checked on validation/labels.csv.
+   * Uncalibrated judgment values.
    */
   golden: {
     maxSignals: 0, minReserve: 30000, flowHours: 6, flowEdge: 0.2, maxTwoWay: 0.3, entryShare: 0.015, minEntries: 2,
@@ -111,7 +111,7 @@ export const methodology = {
   /** An active pool stands for the token only with at least this share of the token's largest pool reserve. */
   mainPoolActiveShare: 0.05,
   /**
-   * Wallet Exposure, docs/METHODOLOGY.md#wallet-exposure: holdings read from CoinGecko, largest tokens priced against
+   * Wallet Exposure, docs/ARCHITECTURE.md#wallet-exposure: holdings read from CoinGecko, largest tokens priced against
    * their main pool, and the total pool reserve below which a holding's price is not trusted.
    */
   wallet: { holdingsRead: 100, tokensMax: 20, minReserve: 1000 },

@@ -6,7 +6,7 @@ import type { LiquidityFlow, Meta, TokenRow } from '../shared/types.ts';
 import { forbidden } from '../server/copy/render.ts';
 import { exposure, pickHoldings, walletAddress, type Balance, type Found } from '../server/wallet.ts';
 
-/** Wallet Exposure, docs/METHODOLOGY.md#wallet-exposure. Synthetic, illustrative holdings: not a real wallet. */
+/** Wallet Exposure, docs/ARCHITECTURE.md#wallet-exposure. Synthetic, illustrative holdings: not a real wallet. */
 const address = 'H8sMJSCQxfKiFTCfDR3DUMLPwcRbM61LGFJ8N4dK3WjS';
 const mintA = 'BZLbGTNCSFfoth2GYDtwr7e4imWzpR5jqcUuGEwr646K';
 const mintB = 'MNDEFzGvMt87ueuHvVU9VcTqsAP5b3fTGPsHuuPA5ey';

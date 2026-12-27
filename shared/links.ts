@@ -1,5 +1,5 @@
 /**
- * External links for a token, docs/ARCHITECTURE.md#external-links. One builder for every screen, so a link is either
+ * External links for a token, docs/ARCHITECTURE.md#shared-by-server-and-browser. One builder for every screen, so a link is either
  * one that resolves to the token's own page or it is not offered.
  *
  * - GeckoTerminal: the main pool page only. Every pool Haircut stores came from a CoinGecko onchain pools response,

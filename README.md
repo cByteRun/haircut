@@ -3,10 +3,10 @@
   <h1>Haircut</h1>
   <p><strong>Can you sell it before the liquidity is gone?</strong></p>
   <p>Pick a Solana token and see what a $1,000 sale really returns.</p>
-  <p><a href="#three-minute-route">Three-minute route</a> · <a href="#run-it">Run it</a> · <a href="docs/CONCEPT.md">Concept</a> · <a href="https://www.coingecko.com/en/api">Powered by CoinGecko API</a></p>
+  <p><a href="#three-minute-route">Three-minute route</a> · <a href="#run-it">Run it</a> · <a href="docs/CONCEPT.md">Concept</a> · <a href="docs/ARCHITECTURE.md">Architecture</a> · <a href="https://www.coingecko.com/en/api">Powered by CoinGecko API</a></p>
 </div>
 
-![Landing page in the dark theme: a $1,000 sale of BALL returns an estimated $627, a 37% haircut](docs/screenshots/landing.png)
+![Landing page after a guess: the coin is cut, a $1,000 sale of BALL returns an estimated $627, a 37% haircut](docs/screenshots/landing.png)
 
 ## The problem
 
@@ -19,13 +19,13 @@ We sold a hypothetical $1,000 into all 171 constant-product pools of one Solana 
 | 78 active | **$950** | 5% | 4 |
 | 93 dead (Zombie, or no trades in 24h) | **$1** | over 99% | 76 |
 
-Eight established tokens, from JUP to ORCA, return $989 to $1,000 under the same rules. These are estimates from the reported pool reserve, before fees. Active pools hold at least $1,000 by rule, so part of the gap comes from the definition. [Method](docs/METHODOLOGY.md#exit-cost)
+Eight established tokens, from JUP to ORCA, return $989 to $1,000 under the same rules. These are estimates from the reported pool reserve, before fees. Active pools hold at least $1,000 by rule, so part of the gap comes from the definition. [The rules](docs/ARCHITECTURE.md#the-rules)
 
 ## What it does
 
 | Screen | Your question | The answer |
 | --- | --- | --- |
-| **Landing** (`/`) | Why does it matter? | One real pool, told as you scroll: a tiny sale, a $1,000 sale, six hours earlier, a $10,000 sale |
+| **Landing** (`/`) | Can you guess what comes back? | A bet on five real tokens, the reason for the loss in one pool, and all pools of the study as cut coins |
 | **Explore Cases** | How bad can it get? | Real tokens where the same sale lost the most in six hours |
 | **Token Case** | What if I sell this one? | Dollars back and the haircut, now and six hours ago, its rank among active pools, and the transactions behind it |
 | **Wallet Exposure** | What is my wallet worth in cash? | Dollars back for every position, read-only |
@@ -50,11 +50,11 @@ Each token gets one of three verdicts: **Healthy**, **Draining / Trap** or **Dea
 
 ## Why you can trust it
 
-- **The key stays on the server.** Every CoinGecko call goes through one paced, cached server client that accepts Solana paths only. Rate limits protect the credit budget.
-- **Your wallet leaks nothing.** Only the public address is read. It travels in a POST body and is never logged, stored, returned or put in a URL. No signature is requested.
-- **Every number has a formula and a test.** The [math spec](docs/MATH_SPEC.md) links both. Eleven real observations are frozen and replayed by `pnpm test`.
+- **Every number is an estimate you can check.** The [formula](docs/ARCHITECTURE.md#sale-and-haircut) is one line, each case links its transactions, and [what was not checked](docs/ARCHITECTURE.md#what-is-checked) is written down.
+- **The key stays on the server.** Every CoinGecko call goes through one paced, cached client.
+- **Your wallet leaks nothing.** Only the public address is read. It is never logged, stored, returned or put in a URL, and nothing is signed.
 
-The verdict describes the pool now. It does not predict the price. What was checked, and what was not, is in [Validation](docs/VALIDATION.md).
+The verdict describes the pool now. It does not predict the price.
 
 ## Run it
 
@@ -68,7 +68,7 @@ pnpm dev
 
 Open `http://localhost:5173`. Add a CoinGecko Analyst key as `COINGECKO_API` in `.env` for the full data. Without a key the app uses the slower public GeckoTerminal API, and Wallet Exposure is unavailable. The first snapshot takes a few minutes, and cases need a second one about six hours later.
 
-`pnpm test` and `pnpm typecheck` check the code. Hosting, collection and storage are in [Architecture](docs/ARCHITECTURE.md).
+`pnpm test` and `pnpm typecheck` check the code.
 
 ## How CoinGecko API is used
 
@@ -84,7 +84,7 @@ CoinGecko supplies every market number in the product. `{solana}` is `/onchain/n
 | `{solana}/tokens/{mint}/top_holders`, `/holders_chart` | Whether a busy wallet still holds, and holder growth |
 | `/onchain/wallets/{address}/balances` | Wallet positions |
 
-Cache times, limits and the request budget are in [Architecture](docs/ARCHITECTURE.md#coingecko-api-and-caching).
+Cache times and limits are in [Architecture](docs/ARCHITECTURE.md#coingecko-api-and-caching).
 
 ## How Solana is used
 
@@ -95,8 +95,9 @@ Cache times, limits and the request budget are in [Architecture](docs/ARCHITECTU
 
 ## Where it comes from
 
-Haircut was split out of [Token Pulse](https://github.com/cByteRun/coingecko-long-tail-analytics), a research lab on how Solana tokens live and die, on December 28, 2026. It keeps the collector, the state rules and the pool evidence. The sale estimate, the verdicts, the baseline, the three screens and the design are its own. [Concept](docs/CONCEPT.md#two-products)
+Haircut was split out of [Token Pulse](https://github.com/cByteRun/coingecko-long-tail-analytics), a research lab on how Solana tokens live and die, on December 28, 2026. It keeps the collector, the state rules and the pool evidence. The sale estimate, the verdicts, the baseline, the screens and the design are its own.
 
-**Stack.** TypeScript, Hono, React, Vite, Tailwind, Drizzle with Postgres (Neon or embedded PGlite), Satori for the PNG cards.
+## Documents
 
-**Documents.** [Concept](docs/CONCEPT.md) · [Brand and design](docs/BRAND.md) · [Methodology](docs/METHODOLOGY.md) · [Math spec](docs/MATH_SPEC.md) · [Validation](docs/VALIDATION.md) · [Sharing](docs/SHARING.md) · [Architecture](docs/ARCHITECTURE.md) · [Changelog](CHANGELOG.md)
+- [Concept](docs/CONCEPT.md): the problem, the value, the path and the promises.
+- [Architecture](docs/ARCHITECTURE.md): how it works, the [file map](docs/ARCHITECTURE.md#file-map), the rules, the API and security.

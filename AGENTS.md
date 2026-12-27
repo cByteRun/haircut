@@ -17,19 +17,18 @@ Node.js 24 and pnpm 11.25.0. `pnpm install --frozen-lockfile`, then `pnpm dev`. 
 
 **Local database.** `data/pglite` allows one process. Never open it from a script while the server runs, and never delete the lock of a live process. Stop the server, copy the directory and pass `PGLITE_DIR=<copy>`.
 
-## Keeping documents true
+## Documents
+
+Two documents in `docs/`, and no others. A new fact goes into one of the files below, or into a comment next to the code.
 
 | Document | Owns | Update when |
 | --- | --- | --- |
 | [README](README.md) | Problem, route, setup, integrations | A screen or a command changes |
-| [Concept](docs/CONCEPT.md) | Question, users, scope | The scope changes |
-| [Brand](docs/BRAND.md) | Logo, color, type, cut bar | A token or an asset changes |
-| [Methodology](docs/METHODOLOGY.md) | Formula, verdicts, states, parameters | A rule or a value in `shared/methodology.ts` changes; raise the version when results move |
-| [Math spec](docs/MATH_SPEC.md) | Each result with its code and test | A calculation changes |
-| [Generated text](docs/GENERATED_TEXT.md) | Template families | A code or context is added in `server/copy/templates.ts` |
-| [Sharing](docs/SHARING.md) | Export catalog | A card or draft changes |
-| [Validation](docs/VALIDATION.md) | What was checked and what was not | A check runs or a result changes |
-| [Architecture](docs/ARCHITECTURE.md) | Data flow, files, API, security, storage | A route, table or limit changes |
-| [Changelog](CHANGELOG.md) | What changed for the reader | In the same change as the work |
+| [Concept](docs/CONCEPT.md) | Question, value, path, promises, look | The scope or the look changes |
+| [Architecture](docs/ARCHITECTURE.md) | File map, rules, API, security, storage, checks | A file, a rule, a route, a table or a limit changes |
 
-Write in English, in plain words. Describe what the code does now. `pnpm test` checks parameters, template codes, math spec links and documentation links. Keep the README headings `How CoinGecko API is used` and `How Solana is used`.
+- **File map.** Add, move or remove a source file and its row in the same change. Name a test only when it reads that file.
+- **Rules.** Values live in `shared/methodology.ts` with their meaning. Raise the version there and in Architecture when results move.
+- **Wording.** Findings are written only in `server/copy/templates.ts`.
+
+Write in English, in plain words. Describe what the code does now. `pnpm test` checks the file map, the version and every link. Keep the README headings `How CoinGecko API is used` and `How Solana is used`.

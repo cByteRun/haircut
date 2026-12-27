@@ -8,7 +8,7 @@ export const onCurve = (dex: string) => bondingCurves.some((name) => dex.include
 export const constantProduct = (dex: string) => (m.liquidityPools as readonly string[]).includes(dex);
 
 /**
- * Exit cost, docs/METHODOLOGY.md#exit-cost: tokens worth `saleUsd` sold into a balanced x·y=k pool. Half the reserve is
+ * Exit cost, docs/ARCHITECTURE.md#sale-and-haircut: tokens worth `saleUsd` sold into a balanced x·y=k pool. Half the reserve is
  * the quote side Q, so the sale returns S·Q/(Q+S) and leaves the price at (Q/(Q+S))² of where it was. Fees are not
  * included. Used by the server for every published figure and by the page for a size the reader types.
  */
