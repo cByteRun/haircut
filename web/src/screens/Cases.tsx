@@ -25,7 +25,7 @@ function LeadCase({ read }: { read: CasesView['cases'][number] }) {
       <div className="flex min-w-0 flex-col justify-between gap-6">
         <CaseBars read={read} />
         <div><p className="text-[14px] leading-snug text-foreground/85"><Marked text={read.why} /></p>
-          <Link to={casePath(read)} className="mt-3 inline-flex min-h-10 items-center gap-2 text-[14px] font-medium text-primary hover:underline">Open the case <ArrowRight className="size-4" /></Link>
+          <Link to={casePath(read)} className="mt-3 inline-flex min-h-11 items-center gap-2 text-[14px] font-medium text-primary hover:underline">Open the case <ArrowRight className="size-4" /></Link>
           <p className="mt-1 text-[12.5px] text-muted-foreground num">Read {dateTime(read.asOf)} UTC. Estimate from the pool reserve, before fees.</p></div>
       </div>
     </article>
@@ -34,7 +34,7 @@ function LeadCase({ read }: { read: CasesView['cases'][number] }) {
 
 function VerdictCounts({ data }: { data: CasesView }) {
   return (
-    <dl className="flex flex-wrap gap-x-8 gap-y-3">
+    <dl className="grid grid-cols-2 gap-x-6 gap-y-3">
       {(['Healthy', 'Draining', 'Dead', 'Unknown'] as const).map((verdict) => (
         <div key={verdict}><dt><VerdictBadge verdict={verdict} /></dt><dd className="mt-0.5 text-[22px] font-semibold num">{count(data.counts[verdict])}</dd></div>
       ))}
@@ -51,8 +51,8 @@ export function Cases() {
   return (
     <div className="grid grid-cols-1 gap-14 sm:gap-20">
       <section className="pt-2 sm:pt-8">
-        <h1 className="max-w-[16ch] text-[clamp(2.6rem,1.4rem+4.6vw,5rem)] leading-[0.98] font-extrabold tracking-[-0.04em] text-balance">Can you sell it before the liquidity is gone?</h1>
-        <p className="mt-5 max-w-[52ch] text-[17px] leading-relaxed text-muted-foreground">The haircut is the part of your sale the pool keeps. Pick a token to see it on a {money(study?.saleUsd ?? 1000)} sale.</p>
+        <h1 className="max-w-[16ch] text-[clamp(2.6rem,1.4rem+4.6vw,5rem)] leading-[0.98] font-extrabold tracking-[-0.04em] text-balance">How bad can it get?</h1>
+        <p className="mt-5 max-w-[52ch] text-[17px] leading-relaxed text-muted-foreground">Real Solana tokens where the same {money(study?.saleUsd ?? 1000)} sale lost the most in about {data.hours} hours. The haircut is the part the pool keeps.</p>
         <div className="mt-7 max-w-[620px]"><TokenSearch inline /></div>
       </section>
       {lead ? <LeadCase read={lead} /> : <Empty className="min-h-[300px]">No draining or dead pool has a reading six hours earlier yet. Cases appear when one does.</Empty>}

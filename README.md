@@ -6,7 +6,7 @@
   <p><a href="#three-minute-route">Three-minute route</a> · <a href="#run-it">Run it</a> · <a href="docs/CONCEPT.md">Concept</a> · <a href="https://www.coingecko.com/en/api">Powered by CoinGecko API</a></p>
 </div>
 
-![Explore Cases: a $1,000 sale of BALL returns $627, a 37% haircut](docs/screenshots/explore-cases.png)
+![Landing page in the dark theme: a $1,000 sale of BALL returns an estimated $627, a 37% haircut](docs/screenshots/landing.png)
 
 ## The problem
 
@@ -25,6 +25,7 @@ Eight established tokens, from JUP to ORCA, return $989 to $1,000 under the same
 
 | Screen | Your question | The answer |
 | --- | --- | --- |
+| **Landing** (`/`) | Why does it matter? | One real pool, told as you scroll: a tiny sale, a $1,000 sale, six hours earlier, a $10,000 sale |
 | **Explore Cases** | How bad can it get? | Real tokens where the same sale lost the most in six hours |
 | **Token Case** | What if I sell this one? | Dollars back and the haircut, now and six hours ago, its rank among active pools, and the transactions behind it |
 | **Wallet Exposure** | What is my wallet worth in cash? | Dollars back for every position, read-only |
@@ -43,9 +44,9 @@ Each token gets one of three verdicts: **Healthy**, **Draining / Trap** or **Dea
 
 ![Share card: DOOM, 14% haircut. Selling $1,000 returns $857, against $902 six hours earlier and a median of $976 in active pools](docs/screenshots/case-card.png)
 
-| Token Case | Wallet Exposure |
-| --- | --- |
-| ![Token Case for DOOM with the sale return, the baseline and a position calculator](docs/screenshots/token-case.png) | ![Wallet Exposure with the total a wallet would return and each position's verdict](docs/screenshots/wallet-exposure.png) |
+| Explore Cases | Token Case | Wallet Exposure |
+| --- | --- | --- |
+| ![Explore Cases: a $1,000 sale of BALL returns $627, a 37% haircut](docs/screenshots/explore-cases.png) | ![Token Case for DOOM with the sale return, the baseline and a position calculator](docs/screenshots/token-case.png) | ![Wallet Exposure with the total a wallet would return and each position's verdict](docs/screenshots/wallet-exposure.png) |
 
 ## Why you can trust it
 

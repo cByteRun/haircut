@@ -17,7 +17,7 @@ import { cn } from '@/lib/utils';
 const whoGroups: Record<WhoGroup, { label: string; color: string }> = {
   entry: { label: 'Large entry held', color: 'var(--golden)' },
   buyOnly: { label: 'Bought only', color: 'var(--alive)' },
-  twoWay: { label: 'Bought and sold', color: '#6b4bd1' },
+  twoWay: { label: 'Bought and sold', color: 'var(--dormant)' },
   sellOnly: { label: 'Sold only', color: 'var(--zombie)' },
 };
 const groupOrder: WhoGroup[] = ['entry', 'buyOnly', 'twoWay', 'sellOnly'];
@@ -109,12 +109,12 @@ export function WalletMap({ data }: { data: TokenCase }) {
         {rows.length < 2 ? <p className="py-10 text-center text-[13px] text-muted-foreground">Too few wallets to map.</p> : <>
           <ResponsiveContainer width="100%" height={290}>
             <ScatterChart margin={{ top: 8, right: 8, bottom: 4, left: 0 }}>
-              <CartesianGrid stroke="#12151d14" />
-              <ReferenceArea x1={-methodology.traders.evenShare} x2={methodology.traders.evenShare} fill="#6b4bd1" fillOpacity={0.12} />
-              <ReferenceLine x={0} stroke="#12151d55" strokeDasharray="3 3" />
-              <XAxis type="number" dataKey="x" domain={[-1.1, 1.1]} ticks={[-1, -0.5, 0, 0.5, 1]} tick={{ fill: '#596070', fontSize: 12 }} axisLine={false} tickLine={false}
+              <CartesianGrid stroke="var(--border)" />
+              <ReferenceArea x1={-methodology.traders.evenShare} x2={methodology.traders.evenShare} fill="var(--dormant)" fillOpacity={0.12} />
+              <ReferenceLine x={0} stroke="var(--input)" strokeDasharray="3 3" />
+              <XAxis type="number" dataKey="x" domain={[-1.1, 1.1]} ticks={[-1, -0.5, 0, 0.5, 1]} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} axisLine={false} tickLine={false}
                 tickFormatter={(value: number) => (value === -1 ? 'Sold only' : value === 1 ? 'Bought only' : value === 0 ? 'Even' : '')} />
-              <YAxis type="number" dataKey="y" scale="log" domain={['auto', 'auto']} tick={{ fill: '#596070', fontSize: 12 }} axisLine={false} tickLine={false} width={46} tickFormatter={yLabel} />
+              <YAxis type="number" dataKey="y" scale="log" domain={['auto', 'auto']} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} axisLine={false} tickLine={false} width={46} tickFormatter={yLabel} />
               <ZAxis type="number" dataKey="volume" range={[18, 420]} />
               <ChartTooltip {...chartTooltipAppearance} cursor={{ strokeDasharray: '3 3' }}
                 content={({ payload }) => {
@@ -170,17 +170,17 @@ export function TopWallets({ data }: { data: TokenCase }) {
                       {row.side === 'even' ? <span className="mr-1 rounded border border-border px-1 text-[12px] font-medium">≈ even</span> : null}{row.netUsd > 0 ? '+' : row.netUsd < 0 ? '−' : ''}{usd(Math.abs(row.netUsd))}</td>
                     <td className="text-right num text-muted-foreground">{count(row.buys)} / {count(row.sells)}</td>
                     <td className="text-right num">{pct(row.share)}</td>
-                    <td className="pl-3 text-[11px]">{row.group === 'entry' ? <span className="rounded border border-golden/45 bg-golden/10 px-1.5 py-px font-semibold text-golden">Large entry held</span>
-                      : row.group === 'twoWay' ? <span className="rounded border border-[#6b4bd1]/45 bg-[#6b4bd1]/10 px-1.5 py-px text-[#6b4bd1]">Two-way</span> : <span className="text-muted-foreground">One way</span>}</td>
+                    <td className="pl-3 text-[12px]">{row.group === 'entry' ? <span className="rounded border border-golden/45 bg-golden/10 px-1.5 py-px font-semibold text-golden">Large entry held</span>
+                      : row.group === 'twoWay' ? <span className="rounded border border-dormant/45 bg-dormant/10 px-1.5 py-px text-dormant">Two-way</span> : <span className="text-muted-foreground">One way</span>}</td>
                     {traders.holdersRead && <td className="pl-3 text-[12px]">{row.holder
-                      ? <span className="inline-flex items-center gap-1 rounded-full border border-[#8a6100]/40 bg-[#8a6100]/10 px-2 py-0.5 text-[#8a6100]">#{row.holder.rank ?? '–'} holder · {pct(row.holder.percentage != null ? row.holder.percentage / 100 : null)}{row.holder.valueUsd != null && <> · {usd(row.holder.valueUsd)}</>}</span>
+                      ? <span className="inline-flex items-center gap-1 rounded-full border border-golden/40 bg-golden/10 px-2 py-0.5 text-golden">#{row.holder.rank ?? '–'} holder · {pct(row.holder.percentage != null ? row.holder.percentage / 100 : null)}{row.holder.valueUsd != null && <> · {usd(row.holder.valueUsd)}</>}</span>
                       : <span className="text-muted-foreground">Not in top 10</span>}</td>}
                   </tr>
                 ))}
               </tbody>
             </table>
         </div>
-        {traders.rows.length > 5 && <button type="button" onClick={() => setAll(!all)} className="mt-3 cursor-pointer text-[13px] font-medium text-primary hover:underline">{all ? 'Show five' : `Show all ${traders.rows.length}`}</button>}
+        {traders.rows.length > 5 && <button type="button" onClick={() => setAll(!all)} className="mt-2 min-h-11 cursor-pointer text-[14px] font-medium text-primary hover:underline">{all ? 'Show five' : `Show all ${traders.rows.length}`}</button>}
       </>}
     </Section>
   );
@@ -196,7 +196,7 @@ export function Evidence({ data }: { data: TokenCase }) {
               <span className="text-muted-foreground num">{dateTime(item.at)}</span>
               <span className="font-medium">{item.kind}</span>
               <span className="text-foreground/85"><Marked text={item.detail} /></span>
-              {item.url ? <a href={item.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">Solscan <ArrowUpRight className="size-3.5" /></a>
+              {item.url ? <a href={item.url} target="_blank" rel="noreferrer" className="inline-flex min-h-7 items-center gap-1 text-primary hover:underline pointer-coarse:min-h-10">Solscan <ArrowUpRight className="size-3.5" /></a>
                 : <span className="text-muted-foreground">Stored snapshots</span>}
             </li>
           ))}

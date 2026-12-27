@@ -10,7 +10,7 @@ export const stateColor: Record<State, string> = {
   Golden: 'var(--golden)', Alive: 'var(--alive)', Declining: 'var(--declining)', Zombie: 'var(--zombie)', Dormant: 'var(--dormant)', Reviving: 'var(--reviving)', Unknown: 'var(--unknown)',
 };
 
-const palette = ['#0a7a4a', '#6b4bd1', '#8a6100', '#1877b8', '#c22f43', '#b4500f'];
+const palette = ['var(--healthy)', 'var(--dormant)', 'var(--golden)', 'var(--inflow)', 'var(--dead)', 'var(--draining)'];
 /** Server icon route: the stored image, onchain metadata, or a monogram. */
 export const tokenIcon = (mint: string) => `/api/tokens/${mint}/icon`;
 
@@ -29,10 +29,10 @@ export function TokenAvatar({ image, symbol, mint, size = 28, className }: { ima
   }, [source, loaded]);
   return source ? (
     <img src={source} alt="" width={size} height={size} decoding="async" referrerPolicy="no-referrer" onLoad={() => setLoaded(source)} onError={() => setFailed((list) => [...list, source])}
-      className={cn('shrink-0 rounded-full bg-muted object-cover ring-1 ring-black/10', className)} style={{ width: size, height: size }} />
+      className={cn('shrink-0 rounded-full bg-muted object-cover ring-1 ring-foreground/10', className)} style={{ width: size, height: size }} />
   ) : (
-    <span className={cn('grid shrink-0 place-items-center rounded-full font-bold ring-1 ring-black/10', className)}
-      style={{ width: size, height: size, fontSize: `max(${size * 0.38}px, var(--avatar-font-min, 0px))`, background: `${color}22`, color }}>
+    <span className={cn('grid shrink-0 place-items-center rounded-full font-bold ring-1 ring-foreground/10', className)}
+      style={{ width: size, height: size, fontSize: `max(${size * 0.38}px, var(--avatar-font-min, 0px))`, background: `color-mix(in srgb, ${color} 14%, transparent)`, color }}>
       {symbol.slice(0, 2).toUpperCase()}
     </span>
   );

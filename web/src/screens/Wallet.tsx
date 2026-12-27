@@ -36,7 +36,7 @@ function Result({ data, label, onReset }: { data: WalletExposure; label: string;
   return (
     <div className="grid grid-cols-1 gap-6">
       <section aria-live="polite">
-        <p className="text-[14px] text-muted-foreground">Wallet {label} <button type="button" onClick={onReset} className="ml-2 min-h-10 cursor-pointer text-primary hover:underline">Check another</button></p>
+        <p className="text-[14px] text-muted-foreground">Wallet {label} <button type="button" onClick={onReset} className="ml-2 min-h-11 cursor-pointer text-primary hover:underline">Check another</button></p>
         {totals.read > 0 && <><p className="mt-3 text-[15px] text-muted-foreground">Selling {totals.read} positions priced at {money(totals.valueUsd)} returns</p>
           <h1 className="mt-1 text-[clamp(3.8rem,2.6rem+6vw,7rem)] leading-[0.95] font-extrabold tracking-[-0.05em] num">{money(totals.returnUsd)}</h1>
           <CutBar value={totals.returnUsd} of={totals.valueUsd} className="mt-5 h-5 max-w-[620px]" /><p className="mt-2 text-[14px] text-muted-foreground">Haircut <span className="font-semibold text-[var(--dead)]">{haircut({ saleUsd: totals.valueUsd, returnUsd: totals.returnUsd })}</span></p></>}
@@ -73,8 +73,9 @@ export function Wallet() {
       <section className="min-w-0">
         <h1 className="max-w-[18ch] text-[clamp(2.1rem,1.3rem+2.9vw,3.6rem)] leading-[1.04] font-bold tracking-[-0.04em] text-balance">What would your wallet really sell for?</h1>
         <p className="mt-5 max-w-[56ch] text-[17px] leading-relaxed text-muted-foreground">Each position is priced against the pool it has to be sold into, now and six hours ago.</p>
-        <form onSubmit={submit} className="mt-7 flex max-w-[620px] flex-col gap-2 sm:flex-row">
-          <Input value={text} onChange={(event) => setText(event.target.value)} aria-label="Solana wallet address or explorer link" placeholder="Wallet address or explorer link" className="h-11 flex-1 font-mono text-[14px]" autoComplete="off" spellCheck={false} />
+        <label htmlFor="wallet-address" className="mt-7 block text-[14px] font-medium">Solana wallet</label>
+        <form onSubmit={submit} className="mt-2 flex max-w-[620px] flex-col gap-2 sm:flex-row">
+          <Input id="wallet-address" value={text} onChange={(event) => setText(event.target.value)} placeholder="Wallet address or explorer link" className="h-11 flex-1 font-mono text-[16px]" autoComplete="off" spellCheck={false} />
           <Button type="submit" size="lg" className="h-11" disabled={!text.trim()}>Check exposure</Button>
         </form>
         {(check.error || connectError) && <p role="alert" className="mt-3 text-[14px]" style={{ color: 'var(--dead)' }}>{check.error?.message ?? connectError}</p>}

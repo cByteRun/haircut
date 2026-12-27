@@ -151,7 +151,7 @@ export function SaleCalculator({ read }: { read: ExitCase }) {
     <div>
       <label className="block text-[13px] font-medium" htmlFor="sale-size">Your position</label>
       <div className="mt-1.5 flex items-center gap-2"><span aria-hidden="true" className="text-muted-foreground">$</span>
-        <Input id="sale-size" inputMode="decimal" value={text} onChange={(event) => setText(event.target.value)} className="h-10 max-w-[160px] text-[16px] num" autoComplete="off" /></div>
+        <Input id="sale-size" inputMode="decimal" value={text} onChange={(event) => setText(event.target.value)} className="h-11 max-w-[160px] text-[16px] num" autoComplete="off" /></div>
       <p className="mt-3 text-[13px] text-muted-foreground" aria-live="polite">{mine?.returnUsd != null
         ? <>returns <strong className="text-[22px] font-semibold text-foreground num">{money(mine.returnUsd)}</strong><br />a haircut of <span className="font-medium text-[var(--dead)]">{haircut(mine)}</span></> : 'Enter a size in dollars.'}</p>
       <table className="mt-4 w-full text-[13px] num">

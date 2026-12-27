@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Search } from 'lucide-react';
+import { Moon, Search, Sun } from 'lucide-react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -9,6 +9,7 @@ import { TokenSearch } from '@/components/search';
 import { useCases, useSnapshotSync } from '@/lib/api';
 import { ago, dateTime } from '@/lib/format';
 import { scrollToHash } from '@/lib/scroll';
+import { useTheme } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 
 const screens = [
@@ -25,6 +26,12 @@ function Tabs({ className }: { className?: string }) {
       ))}
     </nav>
   );
+}
+
+function ThemeToggle() {
+  const { dark, toggle } = useTheme();
+  const label = dark ? 'Use the light theme' : 'Use the dark theme';
+  return <Button variant="outline" size="icon" onClick={toggle} aria-label={label} title={label} className="text-muted-foreground">{dark ? <Sun /> : <Moon />}</Button>;
 }
 
 export function Shell() {
@@ -52,12 +59,13 @@ export function Shell() {
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:rounded focus:bg-popover focus:px-3 focus:py-2">Skip to content</a>
       <header className="sticky top-0 z-40 border-b bg-background">
         <div className="mx-auto flex h-14 max-w-[1120px] items-center gap-4 px-4 sm:px-6">
-          <Link to="/cases" className="flex shrink-0 items-center gap-2.5" aria-label="Haircut home">
+          <Link to="/" className="flex min-h-11 shrink-0 items-center gap-2.5" aria-label="Haircut home">
             <img src="/assets/haircut-mark.svg" width="30" height="30" alt="" />
             <span className="font-display text-[20px] font-extrabold tracking-[-0.03em]">Haircut</span>
           </Link>
           <Tabs className="hidden h-full sm:ml-4 sm:flex" />
-          <Button variant="outline" onClick={() => setSearch(true)} className="ml-auto text-muted-foreground" aria-label="Search tokens"><Search /><span className="hidden md:inline">Search</span><kbd className="hidden font-mono text-[11px] lg:inline">Ctrl K</kbd></Button>
+          <Button variant="outline" onClick={() => setSearch(true)} className="-mr-2 ml-auto text-muted-foreground" aria-label="Search tokens"><Search /><span className="hidden md:inline">Search</span><kbd className="hidden font-mono text-[12px] lg:inline">Ctrl K</kbd></Button>
+          <ThemeToggle />
         </div>
         <Tabs className="h-11 border-t sm:hidden" />
       </header>
@@ -67,7 +75,7 @@ export function Shell() {
           <CoinGeckoAttribution labelClassName="" />
           <span className="inline-flex items-center gap-2"><SolanaMark className="h-3 w-4" /> Solana, read-only</span>
           <span className="num">{asOf ? <>Snapshot {dateTime(asOf)} UTC, {ago(asOf)}</> : 'Waiting for a snapshot'}</span>
-          <Link to="/method" className="font-medium text-foreground hover:underline sm:ml-auto">Method and validation</Link>
+          <Link to="/method" className="inline-flex min-h-11 items-center font-medium text-foreground hover:underline sm:ml-auto">Method and validation</Link>
         </div>
       </footer>
       <Dialog open={search} onOpenChange={setSearch}>

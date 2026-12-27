@@ -12,9 +12,9 @@ import { cn } from '@/lib/utils';
  */
 
 const look: Record<LinkKey, string> = {
-  gt: 'text-[#4c7a12] hover:bg-accent',
-  solscan: 'text-[#17699a] hover:bg-accent',
-  cg: 'text-[#4c7a12] hover:bg-accent',
+  gt: 'text-[var(--gecko)] hover:bg-accent',
+  solscan: 'text-[var(--solscan)] hover:bg-accent',
+  cg: 'text-[var(--gecko)] hover:bg-accent',
 };
 
 const providerMarks: Record<LinkKey, string> = { gt: geckoTerminalMark, solscan: solscanMark, cg: coinGeckoMark };
@@ -29,7 +29,7 @@ type TokenSources = { mint: string; pool?: string | null; coingeckoId?: string |
 export function ExternalButtons({ mint, pool, coingeckoId, className, compact = false }: TokenSources & { compact?: boolean }) {
   const buttonClass = cn(
     'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border bg-background/40 font-semibold transition-colors',
-    compact ? 'min-h-7 min-w-7 px-1.5 text-[11px]' : 'min-h-9 min-w-9 px-2 text-xs',
+    compact ? 'min-h-7 min-w-7 px-1.5 text-[12px]' : 'min-h-10 min-w-10 px-2.5 text-[13px] pointer-coarse:min-h-11 pointer-coarse:min-w-11',
   );
   return (
     <span className={cn('inline-flex items-center gap-1.5', compact ? 'flex-nowrap' : 'flex-wrap', className)}>
@@ -44,7 +44,7 @@ export function ExternalButtons({ mint, pool, coingeckoId, className, compact = 
           <span key={key} role="link" aria-disabled="true" title={`${title}. ${missing}`} aria-label={`${title}. ${missing}`} data-link={key}
             onClick={(event) => event.stopPropagation()}
             className={cn(buttonClass, 'cursor-not-allowed border-dashed text-muted-foreground opacity-60')}>
-            {content}{!compact && <span className="hidden text-[10.5px] font-normal sm:inline">· unavailable</span>}
+            {content}{!compact && <span className="hidden text-[12px] font-normal sm:inline">· unavailable</span>}
           </span>
         );
       })}
@@ -58,7 +58,7 @@ export function SolscanText({ href, children, className }: { href: string | null
   if (!href) return <span className={className} title="Invalid Solana address">{children}</span>;
   return (
     <a href={href} target="_blank" rel="noreferrer" aria-label={`Open ${children} on Solscan`}
-      className={cn('inline-flex items-center gap-1.5', className)}>
+      className={cn('inline-flex min-h-7 items-center gap-1.5 pointer-coarse:min-h-10', className)}>
       {children}<ProviderMark provider="solscan" size={14} />
       <span className="hidden font-sans sm:inline">Solscan</span>
     </a>

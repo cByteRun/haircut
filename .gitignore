@@ -16,6 +16,7 @@ tmp*
 /ultrademo-workspace/
 /.agents/skills/ultrademo/
 /.agents/skills/ultrademo-rerun/
+/.claude/skills/ui-ux-pro-max/
 /.claude/skills/ultrademo
 /.claude/skills/ultrademo-rerun
 /skills-lock.json

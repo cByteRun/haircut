@@ -11,8 +11,10 @@ import './styles/globals.css';
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30000, refetchOnWindowFocus: false } } });
 
 const cases = () => import('@/screens/Cases');
-// Explore Cases is the landing screen: fetch its module alongside the shell instead of after the first render.
-if (location.pathname === '/' || location.pathname === '/cases') void cases().catch(() => undefined);
+const landing = () => import('@/screens/Landing');
+// The two ways in: fetch the module alongside the shell instead of after the first render.
+if (location.pathname === '/') void landing().catch(() => undefined);
+if (location.pathname === '/cases') void cases().catch(() => undefined);
 
 /** Links to the former Token Autopsy screen keep their token, snapshot and card. */
 function OldCaseLink() {
@@ -58,7 +60,7 @@ const router = createBrowserRouter([
     errorElement: <RouteLoadError />,
     hydrateFallbackElement: <LoadingPanel title="Loading Haircut…" />,
     children: [
-      { index: true, element: <Navigate to="/cases" replace /> },
+      { index: true, lazy: async () => ({ Component: (await landing()).Landing }) },
       { path: 'cases', lazy: async () => ({ Component: (await cases()).Cases }) },
       { path: 'case/:mint?', lazy: async () => ({ Component: (await import('@/screens/TokenCase')).TokenCase }) },
       { path: 'wallet', lazy: async () => ({ Component: (await import('@/screens/Wallet')).Wallet }) },

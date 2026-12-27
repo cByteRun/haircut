@@ -18,10 +18,10 @@ export function LoadingPanel({ title, detail, wait, compact, className }: {
   }, []);
 
   return (
-    <div className={cn('grid place-items-center rounded-xl border border-border/80 bg-gradient-to-br from-primary/8 via-card to-card px-4 text-center',
+    <div className={cn('grid place-items-center rounded-xl border bg-card px-4 text-center',
       compact ? 'min-h-28 py-4' : 'min-h-60 py-8', className)}>
       <div className="flex max-w-md flex-col items-center gap-2.5">
-        <div aria-hidden="true" className="mb-1 flex h-10 items-center gap-1 rounded-full border border-primary/25 bg-primary/10 px-3">
+        <div aria-hidden="true" className="mb-1 flex h-10 items-center gap-1">
           {bars.map((bar) => <span key={bar} className={cn('w-1 rounded-full bg-primary motion-safe:animate-pulse', bar)} />)}
         </div>
         <div role="status" aria-busy="true">

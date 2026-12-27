@@ -25,6 +25,10 @@ In finance a haircut is the cut taken from the stated value of an asset. The wor
 | Holder or token hunter | Sees a balance and wants its cash value | Opens a token or checks a wallet |
 | Writer or community member | Wants to warn or inform with something checkable | Shares the card with its time, source and evidence link |
 
+## The way in
+
+The landing page at `/` tells the problem with one real pool: a tiny sale, a $1,000 sale, the same sale about six hours earlier and a $10,000 sale. The figure follows the scroll and every frame is the product's own estimate. Then it shows the median of active and dead pools and leads to the three screens. A token search is the first and the last thing on the page. Without a ready case it says the example is unavailable.
+
 ## Three screens
 
 | Screen | Question | Answer |

@@ -4,7 +4,7 @@
 
 ## Scope
 
-- Three tabs, Explore Cases, Token Case and Wallet Exposure, and one method page. No sidebar, feed or screener. Research belongs in Token Pulse.
+- Three tabs, Explore Cases, Token Case and Wallet Exposure, one landing page that explains the problem, and one method page. No sidebar, feed or screener. Research belongs in Token Pulse.
 - Every screen answers in dollars for a stated sale, with the haircut in percent.
 - Label every sale figure as an estimate. Name the real number of pools in a baseline. Show unavailable when an input is missing, never zero or a guess.
 - Do not predict, advise, or infer wallet roles, intent or manipulation.

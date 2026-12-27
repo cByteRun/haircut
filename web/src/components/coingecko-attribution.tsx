@@ -15,7 +15,7 @@ export function CoinGeckoAttribution({ className, compact = false, snapshot, lab
       <ProviderMark provider="cg" size={20} />
       <span className={compact ? 'sr-only' : labelClassName ?? 'hidden sm:block'}>
         <span className="block font-semibold">{label}</span>
-        {snapshot && <span className="num block text-[11px] text-muted-foreground">{snapshot}</span>}
+        {snapshot && <span className="num block text-[12px] text-muted-foreground">{snapshot}</span>}
       </span>
     </a>
   );

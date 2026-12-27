@@ -9,7 +9,7 @@ One Hono server collects Solana pool observations from CoinGecko, stores them as
 | Runtime | Node.js 24, strict TypeScript and Hono | Shared types across the API and browser. Local Node runs server TypeScript directly. Vercel calls the same Hono app |
 | CoinGecko | Official `@coingecko/coingecko-typescript` SDK and public GeckoTerminal HTTP API | Analyst access when configured, with a keyless public fallback |
 | Storage | Drizzle and Postgres via Neon or embedded PGlite | Durable observations and transitions with shared SQL migrations |
-| Client | React, React Router, Vite and TanStack Query | Four routes, query state and dev API proxy |
+| Client | React, React Router, Vite and TanStack Query | Five routes, query state and dev API proxy |
 | UI | Tailwind CSS, Radix and Recharts | Controls, tables and evidence charts |
 | Media | Satori and `@resvg/resvg-js` | Server-rendered 1200 × 675 PNGs |
 | Validation | Zod | Base58-shaped Solana address inputs |
@@ -51,7 +51,7 @@ server/copy/          text templates and their checks
 server/media/         PNG cards, X drafts, share pages
 server/db/            schema, client, history retention
 shared/               sale formula, parameters, types, links; used by server and browser
-web/src/screens/      Cases, TokenCase, Wallet, Method
+web/src/screens/      Landing, Cases, TokenCase, Wallet, Method
 web/src/components/   exit bars and verdicts, pool evidence, search, share dialog
 scripts/              snapshot, frozen cases, controls and audits
 validation/           frozen cases and controls
