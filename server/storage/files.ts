@@ -35,11 +35,14 @@ export async function readStored(ref: FileRef): Promise<unknown> {
   }
 }
 
-/** Write compressed JSON under `<name>-<hash>.json.br` and return its manifest entry. */
-export async function writeStored(name: string, value: unknown): Promise<FileRef> {
+/**
+ * Write compressed JSON under `<name>-<hash>.json.br` and return its manifest entry. A snapshot is written once, so it gets
+ * the slowest Brotli level. The 64 token files are written again with every snapshot: level 9 takes 3 seconds of processor
+ * time for all of them instead of 54, for files 9% larger. Reading costs the same.
+ */
+export async function writeStored(name: string, value: unknown, level: 9 | 11 = 11): Promise<FileRef> {
   const json = Buffer.from(JSON.stringify(value));
-  // The slowest level: a file is written once and read many times, and reading costs the same at every level.
-  const body = await zip(json, { params: { [constants.BROTLI_PARAM_QUALITY]: 11, [constants.BROTLI_PARAM_SIZE_HINT]: json.length } });
+  const body = await zip(json, { params: { [constants.BROTLI_PARAM_QUALITY]: level, [constants.BROTLI_PARAM_SIZE_HINT]: json.length } });
   const sha256 = checksum(body);
   const file = `${name}-${sha256.slice(0, 12)}.json.br`;
   const path = join(storeDir(), file);

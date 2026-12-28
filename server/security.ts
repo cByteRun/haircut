@@ -13,6 +13,8 @@ export const limits = {
   wallet: { perMinute: 6, perDay: 60, globalPerDay: 2000 },
   icon: { perMinute: 240 },
   refresh: { perHour: 4 },
+  /** Monthly CoinGecko credits left for collection: 372 snapshots of at most 161 requests, docs/ARCHITECTURE.md#coingecko-api-and-caching. */
+  creditsForCollection: 60000,
   /** Largest JSON body a write route reads. */
   body: 512,
 };

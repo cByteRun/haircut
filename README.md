@@ -80,7 +80,7 @@ CoinGecko supplies every market number in the product. `{solana}` is `/onchain/n
 | --- | --- |
 | `{solana}/trending_pools`, `new_pools`, `/onchain/pools/megafilter` | The tokens each snapshot covers |
 | `{solana}/pools/multi/{pools}` | Reserve, price and volume again each snapshot, so a drain is visible |
-| `{solana}/tokens/{mint}/pools`, `/info` | The main pool and token details |
+| `{solana}/tokens/{mint}`, `/pools` | A missing image, and the main pool of a token outside the snapshot |
 | `{solana}/pools/{pool}/trades/range`, `/trades` | Who traded, with transaction hashes |
 | `{solana}/pools/{pool}/liquidity_events` | Liquidity added and removed |
 | `{solana}/tokens/{mint}/top_holders`, `/holders_chart` | Whether a busy wallet still holds, and holder growth |

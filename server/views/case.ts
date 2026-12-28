@@ -74,7 +74,7 @@ async function tradesOf(pool: string, until: Date, archived: boolean): Promise<{
     let cursor: string | null = null;
     // Stop paging before the evidence wait runs out: what was read is kept and named as not complete.
     for (let page = 0; page < pages && (page === 0 || Date.now() < started + evidenceWaitMs - 1000); page++) {
-      const response: any = await cg(`${solana}/pools/${pool}/trades/range`, { from, to, ...(cursor ? { cursor } : {}) }, archived ? 6 * 3600000 : 5 * 60000);
+      const response: any = await cg(`${solana}/pools/${pool}/trades/range`, { from, to, ...(cursor ? { cursor } : {}) }, archived ? 6 * 3600000 : 15 * 60000);
       trades.push(...(response?.data ?? []).map(tradeRow));
       cursor = response?.meta?.next_cursor ?? null;
       if (!cursor) break;
@@ -83,7 +83,7 @@ async function tradesOf(pool: string, until: Date, archived: boolean): Promise<{
   } catch (error) {
     // The latest-trades sample describes now, so it never stands in for a past snapshot.
     if (archived) throw error;
-    const response = await cg(`${solana}/pools/${pool}/trades`, {}, 5 * 60000);
+    const response = await cg(`${solana}/pools/${pool}/trades`, {}, 15 * 60000);
     return { trades: (response?.data ?? []).map(tradeRow).filter(valid), read: { source: 'sample', complete: false, from: null } };
   }
 }

@@ -1,5 +1,4 @@
 import { methodology as m } from '../shared/methodology.ts';
-import { coingeckoImage } from '../shared/icons.ts';
 import { cg, solana, sourceMode, trackCoinGeckoRequests } from './coingecko.ts';
 import { invalidateReads } from './read-cache.ts';
 import { poolOf, type StoredRow, type StoredToken } from './storage/format.ts';
@@ -34,31 +33,13 @@ async function pages(path: string, count: number, query: Record<string, string |
 async function launchSamples() {
   if (sourceMode() !== 'pro') return { found: [] as PoolObservation[], errors: [] as string[] };
   const buckets = [[24, 48], [168, 192], [720, 744], [2160, 2184]];
-  const found: PoolObservation[] = [];
-  const errors: string[] = [];
-  for (const [min, max] of buckets) {
-    const result = await pages('/onchain/pools/megafilter', 2, {
-      networks: 'solana', pool_created_hour_min: min, pool_created_hour_max: max, sort: 'pool_created_at_desc',
-      include: 'base_token,quote_token,dex',
-    });
-    found.push(...result.found);
-    errors.push(...result.errors);
-  }
-  return { found, errors };
+  const read = await Promise.all(buckets.map(([min, max]) => pages('/onchain/pools/megafilter', 2, {
+    networks: 'solana', pool_created_hour_min: min, pool_created_hour_max: max, sort: 'pool_created_at_desc',
+    include: 'base_token,quote_token,dex',
+  })));
+  return { found: read.flatMap(({ found }) => found), errors: read.flatMap(({ errors }) => errors) };
 }
 
-/** Ask CoinGecko once for the token info of the newest tokens: the coin ID behind the CoinGecko link, and an image. */
-async function enrichInfo(tokens: Map<string, StoredToken>, limit: number) {
-  const pending = [...tokens.values()].filter((token) => !token.infoRead).sort(newestFirst).slice(0, limit);
-  for (const token of pending) {
-    token.infoRead = true;
-    try {
-      const a = (await cg(`${solana}/tokens/${token.mint}/info`, {}, 6 * 3600000)).data?.attributes ?? {};
-      token.coingeckoId = a.coingecko_coin_id ?? null;
-      if (a.image_url && a.image_url !== 'missing.png') token.image = coingeckoImage(a.image_url);
-    } catch { /* asked once; the token stays without info */ }
-  }
-}
 const byMint = (a: { mint: string }, b: { mint: string }) => (a.mint < b.mint ? -1 : 1);
 const newestFirst = (a: StoredToken, b: StoredToken) => (a.firstSeenAt === b.firstSeenAt ? byMint(a, b) : a.firstSeenAt < b.firstSeenAt ? 1 : -1);
 
@@ -88,16 +69,17 @@ async function collect(usage: { requests: number }, draft: Draft) {
     entry.observation = mainPool(entry.pools) ?? entry.observation;
   });
 
-  const trending = await pages(`${solana}/trending_pools`, 5, { duration: '24h' });
-  const fresh = await pages(`${solana}/new_pools`, pro ? 10 : 5);
-  const launches = await launchSamples();
+  // Reads run together, at the pace of coingecko.ts, and are added in a fixed order.
+  const [trending, fresh, launches] = await Promise.all([
+    pages(`${solana}/trending_pools`, 5, { duration: '24h' }), pages(`${solana}/new_pools`, pro ? 10 : 5), launchSamples(),
+  ]);
   errors.push(...trending.errors, ...fresh.errors, ...launches.errors);
   // Trending ranks count unique tokens, so "of 100 trending pools" stays a count of distinct markets.
   add(trending.found, true);
   add(fresh.found);
   add(launches.found);
 
-  // Refresh the rest of the observed cohort with pools/multi, 30 pools per call. Tracked validation tokens come first.
+  // Refresh the rest of the observed cohort with pools/multi, 50 pools per call with an Analyst key and 30 without. Tracked validation tokens come first.
   // Half of the remaining budget keeps young tokens current, the other half revisits the tokens read longest ago,
   // so every known token is observed again and states can be compared over days.
   const budget = pro ? 900 : 120;
@@ -116,14 +98,11 @@ async function collect(usage: { requests: number }, draft: Draft) {
   const last = (token: StoredToken) => token.readings.id.at(-1)!;
   take([...unseen].sort((a, b) => last(a) - last(b) || byMint(a, b)), budget);
   const stale = [...chosen.values()];
-  for (let index = 0; index < stale.length; index += 30) {
-    const batch = stale.slice(index, index + 30);
-    try {
-      add(normalizeList(await cg(`${solana}/pools/multi/${batch.map((row) => row.pool).join(',')}`, { include }, 5 * 60000)));
-    } catch (error) {
-      errors.push(`pools/multi: ${(error as Error).message}`);
-    }
-  }
+  const batchSize = pro ? 50 : 30;
+  const batches = Array.from({ length: Math.ceil(stale.length / batchSize) }, (_, index) => stale.slice(index * batchSize, (index + 1) * batchSize));
+  const read = await Promise.all(batches.map((batch) => cg(`${solana}/pools/multi/${batch.map((row) => row.pool).join(',')}`, { include }, 5 * 60000)
+    .then(normalizeList).catch((error: Error) => { errors.push(`pools/multi: ${error.message}`); return []; })));
+  read.forEach((list) => add(list));
   if (!seen.size) throw new Error(`Snapshot failed: ${errors.join('; ') || 'no pools returned'}`);
 
   const previous = new Map<string, { state: State; code: StateCode | null; metrics: PriorMetrics; reserveHigh: number | null }>();
@@ -159,11 +138,12 @@ async function collect(usage: { requests: number }, draft: Draft) {
     // The first name and creation time are kept, and so is an image; a missing one is filled from this observation.
     const token: StoredToken = tokens.get(mint) ?? {
       mint, symbol: o.symbol, name: o.name, image: null, dex: o.dex, poolCreatedAt: o.poolCreatedAt ? new Date(o.poolCreatedAt).toISOString() : null, firstSeenAt: asOf,
-      coingeckoId: null, infoRead: false, last: { code: null, metrics: o.metrics }, readings: { id: [], state: [], reserve: [], price: [], pool: [] },
+      coingeckoId: null, last: { code: null, metrics: o.metrics }, readings: { id: [], state: [], reserve: [], price: [], pool: [] },
     };
     tokens.set(mint, token);
     token.dex = o.dex;
     token.image ??= o.image;
+    token.coingeckoId = o.coingeckoId ?? token.coingeckoId;
     const { volume, wallets, golden: evidence } = o.metrics;
     token.last = { code: result.code, metrics: { volume, wallets, ...(evidence ? { golden: evidence } : {}) } };
     const { readings } = token;
@@ -178,8 +158,6 @@ async function collect(usage: { requests: number }, draft: Draft) {
       metrics: { ...o.metrics, pool: o.pool }, previousState: stateBefore(readings.state), ...result,
     });
   }
-  await enrichInfo(tokens, pro ? 80 : 6);
-  for (const row of rows) row.image = tokens.get(row.mint)!.image;
   await draft.addSnapshot({ id, asOf, source: sourceMode(), methodology: m.version, requests: usage.requests, errors }, rows);
   return { id, asOf, tokens: rows.length, transitions, requests: usage.requests, errors };
 }

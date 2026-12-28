@@ -94,7 +94,7 @@ export class Draft {
     if (this.loaded) {
       const byShard = Map.groupBy(this.loaded.values(), (token) => shardOf(token.mint));
       this.manifest.tokens = Object.fromEntries(await Promise.all([...byShard].sort(([a], [b]) => a - b)
-        .map(async ([shard, tokens]) => [shard, await writeStored(`tokens/${String(shard).padStart(2, '0')}`, packShard(tokens))])));
+        .map(async ([shard, tokens]) => [shard, await writeStored(`tokens/${String(shard).padStart(2, '0')}`, packShard(tokens), 9)])));
     }
     this.manifest.version++;
     this.manifest.writtenAt = new Date().toISOString();

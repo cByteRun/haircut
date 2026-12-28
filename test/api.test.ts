@@ -42,9 +42,9 @@ describe('edge cache', () => {
       vi.mocked(cachedCase).mockResolvedValueOnce({ archived, who: { window } } as never);
       return (await app.request(path)).headers.get('cdn-cache-control');
     };
-    expect(await read(false, {})).toBe('public, s-maxage=300, stale-while-revalidate=600');
-    expect(await read(true, null)).toBe('public, s-maxage=300, stale-while-revalidate=600');
-    expect(await read(true, { complete: false })).toBe('public, s-maxage=300, stale-while-revalidate=600');
+    expect(await read(false, {})).toBe('public, s-maxage=900, stale-while-revalidate=900');
+    expect(await read(true, null)).toBe('public, s-maxage=900, stale-while-revalidate=900');
+    expect(await read(true, { complete: false })).toBe('public, s-maxage=900, stale-while-revalidate=900');
     expect(await read(true, { complete: true })).toBe('public, s-maxage=86400, stale-while-revalidate=86400');
   });
 

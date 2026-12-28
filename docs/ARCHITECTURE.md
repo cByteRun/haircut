@@ -42,7 +42,7 @@ Every source file, what it does and the test that reads it. `pnpm test` fails wh
 | [coingecko.ts](../server/coingecko.ts) | The only CoinGecko client: key, pacing, retry, cache | [coingecko-scope](../test/coingecko-scope.test.ts) |
 | [snapshot.ts](../server/snapshot.ts) | Collects and stores a snapshot | [store](../test/store.test.ts) |
 | [pools.ts](../server/universe/pools.ts) | Reads pool fields and picks the main pool | [pools](../test/pools.test.ts), [coingecko-evidence](../test/coingecko-evidence.test.ts) |
-| [golden-read.ts](../server/golden-read.ts) | Reads trades and holders for the Golden state | |
+| [golden-read.ts](../server/golden-read.ts) | Reads holders, then trades, for the Golden state | [golden-read](../test/golden-read.test.ts) |
 | [tracked.ts](../server/tracked.ts) | Tokens of the frozen cases, read again in every snapshot | |
 | [local-snapshot-config.ts](../server/local-snapshot-config.ts) | Interval of the local collector | |
 | [store.ts](../server/store.ts) | The questions screens ask of the stored snapshots | [store](../test/store.test.ts) |
@@ -138,11 +138,11 @@ Every source file, what it does and the test that reads it. `pnpm test` fails wh
 | [invariants.ts](../scripts/invariants.ts) | The [state rules](#states-under-the-verdict) written a second time, to check the first | [invariants](../test/invariants.test.ts) |
 | [check-formats.ts](../scripts/check-formats.ts), [link-check.ts](../scripts/link-check.ts) | Compare page, card and post; open every external link | |
 | [usage.ts](../scripts/usage.ts), [cache-audit.ts](../scripts/cache-audit.ts), [storage-audit.ts](../scripts/storage-audit.ts) | CoinGecko credits, response sizes, a check of every stored file | |
-| [store-branch.ts](../scripts/store-branch.ts) | `pnpm store:pull` and `store:push`: the store on the `snapshots` branch | |
+| [store-release.ts](../scripts/store-release.ts) | `pnpm store:pull` and `store:push`: the store in the `store` release on GitHub | |
 | [audit-mobile.mjs](../scripts/audit-mobile.mjs) | Screens at phone and desktop sizes | |
 | [coingecko-mcp.mjs](../scripts/coingecko-mcp.mjs) | Starts the CoinGecko MCP server for a coding agent on Windows | |
 | [validation/](../validation) | Frozen cases, control recordings and results | |
-| [snapshot.yml](../.github/workflows/snapshot.yml) | Hourly: collect, check, deploy | |
+| [snapshot.yml](../.github/workflows/snapshot.yml) | Every two hours: collect, check, deploy | |
 | [docs.test.ts](../test/docs.test.ts), [post.ts](../test/post.ts) | Check of these documents; helper for post length | |
 
 ## The rules
@@ -245,14 +245,25 @@ With an Analyst key, up to four requests run at once, 150 ms apart. Without one,
 | Data | Cached for |
 | --- | --- |
 | Pools, for a snapshot | 5 min |
-| Trades | 5 min, 6 h for a past snapshot |
+| Trades | 15 min, 6 h for a past snapshot |
 | Pools of one token | 10 min |
 | Wallet balances | 10 min, under a hash of the address |
 | Liquidity events | 30 min |
 | Holders | 60 min |
-| Token details | 6 h |
+| Token image | 24 h |
 
-**Collection.** Locally every `SNAPSHOT_INTERVAL_MINUTES`, 15 by default, 0 to stop. A Vercel function cannot write files, so a hosted app gets snapshots by deployment: once the repository variable `SNAPSHOTS` is `on`, GitHub Actions pulls the store, collects, checks it and deploys it every hour. By hand it is `pnpm snapshot` and `vercel deploy --prod`.
+**Collection.** Locally every `SNAPSHOT_INTERVAL_MINUTES`, 120 by default, 0 to stop. A Vercel function cannot write files, so a hosted app gets snapshots by deployment: once the repository variable `SNAPSHOTS` is `on`, GitHub Actions pulls the store, collects, checks it and deploys it every two hours. By hand it is `pnpm snapshot` and `vercel deploy --prod`.
+
+**Budget.** The app has to run for years inside the monthly quotas, so each has a ceiling that code enforces.
+
+| Quota | Usual month | Ceiling |
+| --- | --- | --- |
+| CoinGecko, 500,000 credits | about 35,000 for collection | 60,000: 372 snapshots of at most 161 requests, not counting retries |
+| GitHub Actions, 2,000 minutes | about 1,100 | 1,860: 372 snapshots stopped at 4 minutes and 372 one-minute checks |
+
+- **One snapshot takes about 95 requests:** 23 for lists, 18 to read 900 known pools again, 40 holder counts and the trades of the few tokens whose holders grew. The coin ID and image come with the pools.
+- **Visitors cannot stop collection.** When 60,000 credits are left in the month, live trades, holders and wallet checks pause and say so; stored cases still open. The number is read from the account, so it also covers other apps on the same key.
+- **The repository does not grow.** The store is a file of the `store` release, and the newest three stay.
 
 ## Answers and caching
 
@@ -262,7 +273,7 @@ Sizes are of the snapshot of 2026-12-27 with 1,341 tokens, as Vercel sends them 
 | --- | --- | --- | --- |
 | Cases | 4 KB | 1 day | 2 min, then ETag |
 | Search list | 65 KB | 1 day | 2 min, then ETag |
-| A live case | up to about 11 KB | 5 min, up to 10 more while it refreshes | ETag |
+| A live case | up to about 11 KB | 15 min, up to 15 more while it refreshes | ETag |
 | A past case with all its trades | up to about 11 KB | 1 day | ETag |
 | PNG card of a named snapshot | about 70 KB | 1 day | 1 day |
 | Token image | | 7 days, a monogram 1 hour | 1 day, a monogram 1 hour |
@@ -291,7 +302,7 @@ Limits and caches in memory are per process, so several hosted instances each ke
 
 ## Storage
 
-`data/store`, or the folder in `STORE_DIR`. The whole history of 2026-12-28, 104,592 tokens and 492,317 readings, takes 27 MB.
+`data/store`, or the folder in `STORE_DIR`. The whole history of 2026-12-28, 104,592 tokens and 492,317 readings, takes 28 MB.
 
 | File | Holds |
 | --- | --- |
@@ -299,7 +310,7 @@ Limits and caches in memory are per process, so several hosted instances each ke
 | `snapshots/{time}-{id}-{hash}.json.br` | One snapshot in full: each token with its state, reason, signals and metrics |
 | `tokens/{shard}-{hash}.json.br` | 1 of 64 shards by mint: name, image, and each token's state, reserve, price and pool at every snapshot |
 
-- **Columns.** A file lists values field by field, not token by token. A name is written once and like values lie together, so Brotli packs them a third smaller than rows under gzip.
+- **Columns.** A file lists values field by field, not token by token. A name is written once and like values lie together, so Brotli packs a snapshot a third smaller than rows under gzip. Token files are written again each time and use a faster level.
 - **Atomic.** A file's name holds its hash, so a file never changes. A write adds new files, replaces the manifest last and then removes files no longer named. A reader sees the store before the write or after it.
 - **One writer.** `data/store.lock` holds the PID of the process that writes. Reading needs no lock. A hosted deployment never writes.
 - **Reads stay small.** The shared screens open the manifest and up to four snapshots. A case opens one shard more.

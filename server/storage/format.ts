@@ -36,8 +36,6 @@ export type StoredRow = Omit<TokenRow, 'reason'>;
 export interface StoredToken {
   mint: string; symbol: string; name: string; image: string | null; dex: string; poolCreatedAt: string | null; firstSeenAt: string;
   coingeckoId: string | null;
-  /** CoinGecko token info was asked for once. */
-  infoRead: boolean;
   /** What the next snapshot classifies against, beside the last reading. */
   last: { code: StateCode | null; metrics: Omit<PriorMetrics, 'reserveUsd'> };
   readings: { id: number[]; state: State[]; reserve: (number | null)[]; price: (number | null)[]; pool: string[] };
@@ -106,7 +104,7 @@ export function unpackSnapshot({ rows, numbers: n, golden, signals }: SnapshotFi
 
 const tokenTexts = ['mint', 'symbol', 'name', 'image', 'dex', 'poolCreatedAt', 'firstSeenAt', 'coingeckoId'] as const;
 type ShardFile = {
-  tokens: Record<(typeof tokenTexts)[number], unknown[]>; infoRead: number[]; last: StoredToken['last'][];
+  tokens: Record<(typeof tokenTexts)[number], unknown[]>; last: StoredToken['last'][];
   /** Pools of each token in order of appearance, and how many readings it has. */
   pools: string[][]; count: number[];
   /** Readings of all tokens in a row. `id` holds the step from the token's previous reading, `pool` the place in `pools`. */
@@ -117,7 +115,6 @@ export function packShard(tokens: StoredToken[]): ShardFile {
   const pools = tokens.map((token) => [...new Set(token.readings.pool)]);
   return {
     tokens: Object.fromEntries(tokenTexts.map((key) => [key, tokens.map((token) => token[key])])) as ShardFile['tokens'],
-    infoRead: tokens.map((token) => Number(token.infoRead)),
     last: tokens.map((token) => token.last), pools, count: tokens.map((token) => token.readings.id.length),
     id: tokens.flatMap(({ readings }) => readings.id.map((id, index) => id - (readings.id[index - 1] ?? 0))),
     state: tokens.flatMap(({ readings }) => readings.state.map((state) => stateCode.get(state)!)),
@@ -134,7 +131,7 @@ export function unpackShard(file: ShardFile): Map<string, StoredToken> {
     let id = 0;
     const token: StoredToken = {
       ...Object.fromEntries(tokenTexts.map((key) => [key, file.tokens[key][index]])) as Pick<StoredToken, (typeof tokenTexts)[number]>,
-      infoRead: !!file.infoRead[index], last: file.last[index],
+      last: file.last[index],
       readings: {
         id: file.id.slice(from, at).map((step) => (id += step)), state: file.state.slice(from, at).map((code) => stateList[code]),
         reserve: file.reserve.slice(from, at), price: file.price.slice(from, at), pool: file.pool.slice(from, at).map((place) => file.pools[index][place]),

@@ -104,12 +104,13 @@ export const methodology = {
    * Golden (confirmed): at the next snapshot the large entries of the setup still hold (`holdConviction`, counted on the
    * trades since the setup) and the reserve is no more than `reserveDrop` below the previous reading. Each later snapshot
    * repeats that check; the first failure returns the token to Alive.
-   * Reads: Analyst key only. At most `candidates` tokens a snapshot, a token's setup read at most every `setupEveryMinutes`.
+   * Reads: Analyst key only. Holders first: trades are read only for a token whose holders grew enough,
+   * and at most `pagesTotal` pages of them a snapshot. At most `candidates` tokens a snapshot, a token's setup read at most every `setupEveryMinutes`.
    * Uncalibrated judgment values.
    */
   golden: {
     maxSignals: 0, minReserve: 30000, flowHours: 6, flowEdge: 0.2, maxTwoWay: 0.3, entryShare: 0.015, minEntries: 2,
-    holdConviction: 0.85, holderGrowth: 0.03, holderHours: 6, reserveDrop: 0.05, pages: 20, candidates: 40, setupEveryMinutes: 60,
+    holdConviction: 0.85, holderGrowth: 0.03, holderHours: 6, reserveDrop: 0.05, pages: 20, pagesTotal: 80, candidates: 40, setupEveryMinutes: 60,
   },
   /** An active pool stands for the token only with at least this share of the token's largest pool reserve. */
   mainPoolActiveShare: 0.05,

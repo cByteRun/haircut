@@ -1,6 +1,7 @@
 import Coingecko from '@coingecko/coingecko-typescript';
 import { LRUCache } from 'lru-cache';
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { limits } from './security.ts';
 
 /** The single entry point to CoinGecko. The browser never calls CoinGecko and the key never leaves the server. */
 export const solana = '/onchain/networks/solana';
@@ -66,6 +67,25 @@ export class CoinGeckoError extends Error {
   }
 }
 
+/** Monthly credits of the account that are left, asked at most every ten minutes. Null when CoinGecko does not say. */
+let credits: { at: number; left: Promise<number | null> } | null = null;
+function creditsLeft() {
+  if (!credits || Date.now() - credits.at > 10 * 60000) {
+    credits = { at: Date.now(), left: request('/key', {}).then((value) => num((value as any)?.current_remaining_monthly_calls), () => null) };
+  }
+  return credits.left;
+}
+
+/**
+ * Visitors' reads stop while the credits kept for collection remain, so traffic cannot stop the snapshots. Asked of the
+ * account, because hosted instances share no counter. Collection itself runs inside `trackCoinGeckoRequests` and is not held.
+ */
+async function keepCreditsForCollection() {
+  const left = await creditsLeft();
+  if (left != null && left < limits.creditsForCollection) throw new CoinGeckoError(503, creditsPaused);
+}
+export const creditsPaused = 'Live CoinGecko reads are paused until the monthly quota renews. Stored snapshots still open.';
+
 async function request(path: string, query: Query): Promise<unknown> {
   const scoped = solanaPath.test(path);
   const filtered = path === '/onchain/pools/megafilter' || walletBalancesPath.test(path);
@@ -79,6 +99,7 @@ async function request(path: string, query: Query): Promise<unknown> {
   if (!scoped && sourceMode() === 'public') {
     throw new CoinGeckoError(403, 'This endpoint needs COINGECKO_API.');
   }
+  if (sourceMode() === 'pro' && path !== '/key' && !usage.getStore()) await keepCreditsForCollection();
   for (let attempt = 0; ; attempt++) {
     await pace();
     const counter = usage.getStore();

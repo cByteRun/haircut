@@ -17,7 +17,6 @@ vi.mock('../server/coingecko.ts', async (original) => ({
   sourceMode: () => 'public',
   cg: async (path: string) => {
     market.asked.push(path);
-    if (path.endsWith('/info')) return { data: { attributes: { coingecko_coin_id: 'example', image_url: null } } };
     if (!/trending_pools|pools\/multi/.test(path)) return { data: [] };
     return { data: [{
       attributes: {
@@ -25,7 +24,7 @@ vi.mock('../server/coingecko.ts', async (original) => ({
         volume_usd: { h6: '3000', h24: '12000' }, transactions: { h6: { unique_traders: 60 }, h24: { buys: 300, sells: 200, buyers: 150, sellers: 120, unique_traders: 240 } },
       },
       relationships: { base_token: { data: { id: `solana_${'M'.repeat(43)}` } }, dex: { data: { id: 'pumpswap' } } },
-    }] };
+    }], included: [{ id: `solana_${'M'.repeat(43)}`, attributes: { symbol: 'EX', name: 'EX', coingecko_coin_id: 'example', image_url: 'missing.png' } }] };
   },
 }));
 
@@ -47,7 +46,7 @@ const seed = (items: { at: Date; pool: string; reserveUsd: number }[]) => writeS
   const tokens = await draft.tokens();
   for (const { at, pool, reserveUsd } of items) {
     const id = draft.nextId;
-    const token: StoredToken = tokens.get(mint) ?? { mint, symbol: 'EX', name: 'Example', image: null, dex: 'pumpswap', poolCreatedAt: null, firstSeenAt: at.toISOString(), coingeckoId: null, infoRead: false,
+    const token: StoredToken = tokens.get(mint) ?? { mint, symbol: 'EX', name: 'Example', image: null, dex: 'pumpswap', poolCreatedAt: null, firstSeenAt: at.toISOString(), coingeckoId: null,
       last: { code: null, metrics: { volume: { h6: null, h24: null }, wallets: { h6: null, h24: null } } }, readings: { id: [], state: [], reserve: [], price: [], pool: [] } };
     tokens.set(mint, token);
     token.readings.id.push(id); token.readings.state.push('Alive'); token.readings.reserve.push(reserveUsd); token.readings.price.push(1); token.readings.pool.push(pool);
@@ -64,7 +63,7 @@ describe('format', () => {
   });
 
   it('returns every reading of a token, also after its main pool changed', () => {
-    const token = (name: string, pool: string[]): StoredToken => ({ mint: name, symbol: 's', name: 'n', image: null, dex: 'd', poolCreatedAt: null, firstSeenAt: 'f', coingeckoId: null, infoRead: true,
+    const token = (name: string, pool: string[]): StoredToken => ({ mint: name, symbol: 's', name: 'n', image: null, dex: 'd', poolCreatedAt: null, firstSeenAt: 'f', coingeckoId: null,
       last: { code: 'STATE_ALIVE', metrics: { volume: { h6: 1, h24: 2 }, wallets: { h6: null, h24: 4 } } },
       readings: { id: pool.map((_, index) => 7 + index * 3), state: pool.map((_, index) => (index ? 'Zombie' : 'Unknown')), reserve: pool.map((_, index) => (index ? index : null)), price: pool.map(() => 0.1), pool } });
     const tokens = [token('a', ['p', 'q', 'p']), token('b', ['r'])];
@@ -165,9 +164,9 @@ describe('collection', () => {
     const [now] = await snapshotRows(2);
     expect(now).toMatchObject({ mint, symbol: 'EX', previousState: then.state, metrics: { reserveUsd: 10, priceUsd: 0.12345679, pool: 'P'.repeat(43) } });
     const token = await storedToken(mint);
-    expect(token).toMatchObject({ coingeckoId: 'example', infoRead: true, firstSeenAt: at(1).toISOString(), last: { code: now.code } });
+    expect(token).toMatchObject({ coingeckoId: 'example', firstSeenAt: at(1).toISOString(), last: { code: now.code } });
     expect(token!.readings).toMatchObject({ id: [1, 2], reserve: [1000, 10], state: [then.state, now.state] });
-    expect(market.asked.filter((path) => path.endsWith('/info'))).toHaveLength(1);
+    expect(market.asked.filter((path) => path.includes('/tokens/'))).toEqual([]);
   });
 
   it('names the state before the current one, not the reading before', () => {

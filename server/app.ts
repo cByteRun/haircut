@@ -5,7 +5,7 @@ import { timing } from 'hono/timing';
 import { z } from 'zod';
 import { shareTopics, type ShareTopic } from '../shared/share.ts';
 import type { ShareDraft } from '../shared/types.ts';
-import { CoinGeckoError } from './coingecko.ts';
+import { CoinGeckoError, creditsPaused } from './coingecko.ts';
 import { iconFor, monogram, storedSymbol } from './icons.ts';
 import { cardPng, shareModel } from './media/card.ts';
 import { cachedCard, unfurlHtml } from './media/unfurl.ts';
@@ -89,9 +89,9 @@ const selection = (c: Context) => ({
 app.get('/api/tokens/:mint', async (c) => {
   const { id, snapshot } = selection(c);
   const view = await cachedCase(id, snapshot);
-  // A past snapshot with all its trades read does not change again. A live case is as fresh as its five-minute trade read.
+  // A past snapshot with all its trades read does not change again. A live case is as fresh as its fifteen-minute trade read.
   const fixed = view.archived && !!view.who.window?.complete;
-  keep(c, 'private, no-cache', fixed ? day : 300, fixed ? day : 600);
+  keep(c, 'private, no-cache', fixed ? day : 900, fixed ? day : 900);
   return json(c, view);
 });
 // Share links that unfurl on X and in chat apps: an Open Graph page, the X draft, and the PNG card that both show.
@@ -104,7 +104,7 @@ const sharedCase = async (c: Context) => {
 };
 app.get('/api/tokens/:mint/share', async (c) => {
   const { model } = await sharedCase(c);
-  keep(c, 'private, no-cache', 300, 600);
+  keep(c, 'private, no-cache', 900);
   return c.json({ post: model.post } satisfies ShareDraft);
 });
 /** Public origin for absolute share URLs: PUBLIC_ORIGIN when set, else the forwarded or requested host. */
@@ -174,6 +174,7 @@ app.onError((error, c) => {
   console.error(error);
   if (error instanceof StoreUnavailable) return c.json({ error: 'Stored snapshots are temporarily unavailable. Try again shortly.' }, 503);
   if (error instanceof CoinGeckoError) {
+    if (error.message === creditsPaused) return c.json({ error: creditsPaused }, 503);
     if (error.status === 429) return c.json({ error: 'CoinGecko rate limit reached. Try again in a minute.' }, 429);
     return c.json({ error: 'Unable to retrieve CoinGecko data. Try again shortly.' }, 502);
   }

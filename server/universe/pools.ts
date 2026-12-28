@@ -9,6 +9,8 @@ export interface PoolObservation {
   symbol: string;
   name: string;
   image: string | null;
+  /** The coin behind the CoinGecko link. It comes with every pool, so no token is asked about on its own. */
+  coingeckoId: string | null;
   dex: string;
   poolCreatedAt: string | null;
   metrics: Metrics;
@@ -33,6 +35,7 @@ export function normalizePool(item: any, included: Map<string, any>): PoolObserv
     symbol: token?.symbol ?? pairSymbol ?? mint.slice(0, 4),
     name: token?.name ?? pairSymbol ?? mint.slice(0, 6),
     image: token?.image_url && token.image_url !== 'missing.png' ? coingeckoImage(token.image_url) : null,
+    coingeckoId: token?.coingecko_coin_id || null,
     dex: item?.relationships?.dex?.data?.id ?? 'unknown',
     poolCreatedAt: a.pool_created_at ?? null,
     metrics: {
