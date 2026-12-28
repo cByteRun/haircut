@@ -259,9 +259,10 @@ With an Analyst key, up to four requests run at once, 150 ms apart. Without one,
 | Quota | Usual month | Ceiling |
 | --- | --- | --- |
 | CoinGecko, 500,000 credits | about 35,000 for collection | 60,000: 372 snapshots of at most 161 requests, not counting retries |
-| GitHub Actions, 2,000 minutes | about 1,100 | 1,860: 372 snapshots stopped at 4 minutes and 372 one-minute checks |
+| GitHub Actions, 2,000 minutes | about 1,100, not yet measured | 1,860: 372 snapshots of 4 minutes, where a run is stopped, and 372 one-minute checks |
 
 - **One snapshot takes about 95 requests:** 23 for lists, 18 to read 900 known pools again, 40 holder counts and the trades of the few tokens whose holders grew. The coin ID and image come with the pools.
+- **One snapshot per two-hour slot.** The job asks every hour, because GitHub starts schedules late or skips them. A failed attempt also takes its slot, so an outage is not retried every hour.
 - **Visitors cannot stop collection.** When 60,000 credits are left in the month, live trades, holders and wallet checks pause and say so; stored cases still open. The number is read from the account, so it also covers other apps on the same key.
 - **The repository does not grow.** The store is a file of the `store` release, and the newest three stay.
 

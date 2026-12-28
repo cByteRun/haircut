@@ -3,9 +3,11 @@
 # Off until the repository variable SNAPSHOTS is `on`. Secrets: COINGECKO_API, VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID.
 # The release starts with `gh release create store` and `pnpm store:push` from a machine that has data/store.
 #
-# Budget. GitHub starts a schedule late or not at all, so the job asks every hour and works when the store is two hours old.
-# A private repository has 2,000 free minutes a month, counted per job and rounded up. In 31 days: at most 372 snapshots
-# of at most 4 minutes and 372 checks of 1 minute, 1,860 minutes. Raising a number here needs this sum again.
+# Budget. One snapshot per two-hour slot of the UTC day, at most 372 in 31 days. GitHub starts a schedule late or not at
+# all, so the job asks every hour, and the second start in a slot makes up for a missed first one. Slots also keep snapshots
+# close to six hours apart from an earlier one, which the comparison needs. An attempt takes its slot even when it fails, so
+# an outage is not retried every hour. A private repository has 2,000 free minutes a month, counted per job and rounded up:
+# 372 snapshots of 4 minutes and 372 checks of 1 minute are 1,860. Raising a number here needs this sum again.
 name: Snapshot
 
 on:
@@ -34,10 +36,11 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = schedule ]; then
             newest=$(gh release view store --repo "$GITHUB_REPOSITORY" --json assets --jq '[.assets[].createdAt] | max // ""')
             test -n "$newest"
-            age=$(( ($(date +%s) - $(date -d "$newest" +%s)) / 60 ))
-            echo "The store is $age minutes old."
-            if [ "$age" -lt 110 ]; then exit 0; fi
+            echo "Last attempt or store: $newest"
+            if [ $(( $(date +%s) / 7200 )) -le $(( $(date -d "$newest" +%s) / 7200 )) ]; then exit 0; fi
           fi
+          date -u > attempt.txt
+          gh release upload store attempt.txt --clobber --repo "$GITHUB_REPOSITORY"
           echo "yes=true" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7
         if: steps.due.outputs.yes
