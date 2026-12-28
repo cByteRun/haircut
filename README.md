@@ -93,11 +93,7 @@ Cache times and limits are in [Architecture](docs/ARCHITECTURE.md#coingecko-api-
 - **Transactions.** Trades and liquidity events open on Solscan by signature.
 - **Metadata.** Missing token images are read from Token-2022 or Metaplex accounts over Solana RPC.
 
-## Where it comes from
-
-Haircut was split out of [Token Pulse](https://github.com/cByteRun/coingecko-long-tail-analytics), a research lab on how Solana tokens live and die, on December 28, 2026. It keeps the collector, the state rules and the pool evidence. The sale estimate, the verdicts, the baseline, the screens and the design are its own.
-
 ## Documents
 
-- [Concept](docs/CONCEPT.md): the problem, the value, the path and the promises.
+- [Concept](docs/CONCEPT.md): the problem, the value, the path, the promises and [where Haircut comes from](docs/CONCEPT.md#where-it-comes-from).
 - [Architecture](docs/ARCHITECTURE.md): how it works, the [file map](docs/ARCHITECTURE.md#file-map), the rules, the API and security.

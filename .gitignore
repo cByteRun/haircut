@@ -1,22 +1,26 @@
-.env
-ТЗ
-.env.*
-!.env.example
-/.codex/config.toml
+# Dependencies and builds
 node_modules/
-/data/
-/public/build/
-.codex
-tmp*
 /web/dist/
 .vercel
-.audit
 
-# Local Ultrademo workspace and skill installation
-/ultrademo-workspace/
-/.agents/skills/ultrademo/
-/.agents/skills/ultrademo-rerun/
-/.claude/skills/ui-ux-pro-max/
-/.claude/skills/ultrademo
-/.claude/skills/ultrademo-rerun
+# Credentials and local data
+.env
+.env.*
+!.env.example
+/data/
+
+# Local notes, checks and scratch files
+ТЗ
+/.audit/
+tmp*
+
+# Coding agents: settings, skills and their workspaces
+/.agents/
+/.claude/
+/.codex/
 /skills-lock.json
+/ultrademo-workspace/
+
+# Promo video project and its renders, kept on this machine only
+/video/
+/out/

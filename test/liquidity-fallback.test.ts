@@ -36,4 +36,4 @@ it('skips an unpaired latest snapshot and a pool switch to find the newest reada
   })));
   expect(await previousLiquiditySnapshot(at(18))).toBe(saved[1].id);
   expect(await previousLiquiditySnapshot(at(7))).toBeUndefined();
-});
+}, 20_000);

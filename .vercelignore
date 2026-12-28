@@ -1,10 +1,16 @@
-# Local state and scratch: never uploaded to Vercel.
+# Local state and scratch: never uploaded to Vercel. The CLI reads this file instead of .gitignore.
 /data
 /node_modules
 /web/dist
 /tmp*
 /ТЗ
+/.audit
+/.agents
+/.claude
 /.codex
+/ultrademo-workspace
+/video
+/out
 /.env
 /.env.*
 !/.env.example
