@@ -18,13 +18,13 @@ const path = `/api/tokens/${mint}?snapshot=2292`;
 afterEach(() => { vi.resetAllMocks(); vi.restoreAllMocks(); });
 
 describe('edge cache', () => {
-  it('keeps shared snapshot reads a day at the edge, which a deployment empties, and two minutes in the browser', async () => {
+  it('keeps shared snapshot reads a week at the edge, which a deployment empties, and two minutes in the browser', async () => {
     vi.mocked(cachedCases).mockResolvedValue({ cases: [] } as never);
     vi.mocked(cachedSearch).mockResolvedValue({ tokens: [] } as never);
     for (const url of ['/api/cases', '/api/tokens']) {
       const response = await app.request(url);
       expect(response.headers.get('cache-control'), url).toBe('private, max-age=120');
-      expect(response.headers.get('cdn-cache-control'), url).toBe('public, s-maxage=86400, stale-while-revalidate=86400');
+      expect(response.headers.get('cdn-cache-control'), url).toBe('public, s-maxage=604800, stale-while-revalidate=604800');
     }
   });
 
@@ -37,7 +37,7 @@ describe('edge cache', () => {
     expect(await unchanged.text()).toBe('');
   });
 
-  it('keeps a live case five minutes at the edge and a finished past one a day', async () => {
+  it('keeps a live case five minutes at the edge and a finished past one a week', async () => {
     const read = async (archived: boolean, window: object | null) => {
       vi.mocked(cachedCase).mockResolvedValueOnce({ archived, who: { window } } as never);
       return (await app.request(path)).headers.get('cdn-cache-control');
@@ -45,7 +45,7 @@ describe('edge cache', () => {
     expect(await read(false, {})).toBe('public, s-maxage=900, stale-while-revalidate=900');
     expect(await read(true, null)).toBe('public, s-maxage=900, stale-while-revalidate=900');
     expect(await read(true, { complete: false })).toBe('public, s-maxage=900, stale-while-revalidate=900');
-    expect(await read(true, { complete: true })).toBe('public, s-maxage=86400, stale-while-revalidate=86400');
+    expect(await read(true, { complete: true })).toBe('public, s-maxage=604800, stale-while-revalidate=604800');
   });
 
   it('leaves compression to the edge on Vercel, which then can use Brotli', async () => {

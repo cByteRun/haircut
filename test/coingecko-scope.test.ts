@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cg, cgUncached, solana } from '../server/coingecko.ts';
 import { limits } from '../server/security.ts';
+import { methodology as m } from '../shared/methodology.ts';
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -62,5 +64,63 @@ describe('credits kept for collection', () => {
     const { asked, cg } = await read(left);
     await Promise.all([cg(`${solana}/tokens/a/pools`), cg(`${solana}/tokens/b/pools`)]);
     expect(asked.sort()).toEqual(['key', 'pools', 'pools']);
+  });
+});
+
+describe('access without the Analyst plan', () => {
+  /** Answers like CoinGecko; `refuse` lists hosts that do not accept the key. */
+  const load = async (analyst: string, refuse: string[] = []) => {
+    vi.resetModules();
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.stubEnv('COINGECKO_API', analyst);
+    vi.stubEnv('COINGECKO_DEMO_API', 'test-demo-key');
+    const asked: { host: string; key: string | null }[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: URL | string | Request, init?: RequestInit) => {
+      const { host } = new URL(input instanceof Request ? input.url : input);
+      asked.push({ host, key: new Headers(input instanceof Request ? input.headers : init?.headers).get('x-cg-demo-api-key') });
+      return refuse.includes(host) ? Response.json({ status: { error_code: 10002 } }, { status: 401 }) : Response.json({ data: [] });
+    }));
+    return { asked, ...await import('../server/coingecko.ts') };
+  };
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it('moves a snapshot to the free key when CoinGecko refuses the Analyst key', async () => {
+    const { asked, access, cg, sourceMode, trackCoinGeckoRequests } = await load('ended', ['pro-api.coingecko.com']);
+    await trackCoinGeckoRequests(async () => {
+      await expect(cg(`${solana}/trending_pools`)).resolves.toEqual({ data: [] });
+      expect([access(), sourceMode()]).toEqual(['demo', 'public']);
+      await expect(cg('/onchain/pools/megafilter', { networks: 'solana' })).rejects.toMatchObject({ status: 403 });
+    });
+    expect(asked).toEqual([{ host: 'pro-api.coingecko.com', key: null }, { host: 'api.coingecko.com', key: 'test-demo-key' }]);
+  });
+
+  it('never spends the free key on a visitor', async () => {
+    const { asked, cg } = await load('');
+    await cg(`${solana}/trending_pools`);
+    expect(asked).toEqual([{ host: 'api.geckoterminal.com', key: null }]);
+  });
+});
+
+describe('monthly budget', () => {
+  const workflow = readFileSync('.github/workflows/snapshot.yml', 'utf8');
+  const { everyMinutes, trendingPages, samplePages, analyst, demo } = m.collection;
+  const snapshots = Math.ceil(31 * 24 * 60 / everyMinutes);
+  const cost = (plan: typeof analyst | typeof demo) => trendingPages + plan.newPages + Math.ceil(plan.known / plan.batch);
+  /** Ceilings of Token Pulse, which shares the CoinGecko account. */
+  const pulse = { analyst: 41869, demo: 5960 };
+
+  it('fits both CoinGecko plans together with Token Pulse', () => {
+    expect(workflow).toContain(`-lt $(( ${everyMinutes} * 60 ))`);
+    expect(demo.batch).toBeLessThanOrEqual(30);
+    expect(snapshots * cost(demo) + pulse.demo).toBeLessThan(10000);
+    const dearest = 1 + samplePages + cost(analyst) + m.golden.candidates + m.golden.pagesTotal;
+    expect(limits.creditsForCollection).toBeGreaterThanOrEqual(snapshots * dearest + pulse.analyst);
+  });
+
+  it('fits the free runner time of a private repository', () => {
+    const checks = [...workflow.matchAll(/cron: '\d+ \* \* \* \*'/g)].length * 24 * 31;
+    const [check, collect] = [...workflow.matchAll(/timeout-minutes: (\d+)/g)].map(([, minutes]) => Number(minutes));
+    expect(workflow).toContain('runs-on: ubuntu-slim');
+    expect(checks * check * 0.002 + snapshots * collect * 0.006).toBeLessThan(12);
   });
 });

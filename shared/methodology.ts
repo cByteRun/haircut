@@ -90,6 +90,16 @@ export const methodology = {
    */
   history: { days: 35, recent: 72, slotHours: 6, slotDays: 14 },
   /**
+   * What one snapshot may read, by access, docs/ARCHITECTURE.md#budget: pages of trending pools, launch samples and the
+   * newest pools, known tokens read again and pools in one request. The hosted job takes at most one snapshot in `everyMinutes`.
+   */
+  collection: {
+    everyMinutes: 300, trendingPages: 5, samplePages: 8,
+    analyst: { newPages: 10, known: 900, batch: 50 },
+    demo: { newPages: 5, known: 450, batch: 30 },
+    keyless: { newPages: 5, known: 120, batch: 30 },
+  },
+  /**
    * Golden (v0.14), docs/ARCHITECTURE.md#states-under-the-verdict. Two steps, so one burst of trades cannot make a token Golden.
    * Golden Setup: a token that would read Alive passes all six checks on the trades of the last `flowHours` read from
    * CoinGecko `trades/range` (every page, at most `pages`) and the holder count from `holders_chart`:

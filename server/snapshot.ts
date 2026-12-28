@@ -1,5 +1,5 @@
 import { methodology as m } from '../shared/methodology.ts';
-import { cg, solana, sourceMode, trackCoinGeckoRequests } from './coingecko.ts';
+import { access, cg, cgUncached, solana, sourceMode, trackCoinGeckoRequests } from './coingecko.ts';
 import { invalidateReads } from './read-cache.ts';
 import { poolOf, type StoredRow, type StoredToken } from './storage/format.ts';
 import { writeStore, type Draft } from './storage/store.ts';
@@ -33,7 +33,7 @@ async function pages(path: string, count: number, query: Record<string, string |
 async function launchSamples() {
   if (sourceMode() !== 'pro') return { found: [] as PoolObservation[], errors: [] as string[] };
   const buckets = [[24, 48], [168, 192], [720, 744], [2160, 2184]];
-  const read = await Promise.all(buckets.map(([min, max]) => pages('/onchain/pools/megafilter', 2, {
+  const read = await Promise.all(buckets.map(([min, max]) => pages('/onchain/pools/megafilter', m.collection.samplePages / buckets.length, {
     networks: 'solana', pool_created_hour_min: min, pool_created_hour_max: max, sort: 'pool_created_at_desc',
     include: 'base_token,quote_token,dex',
   })));
@@ -54,7 +54,9 @@ export function takeSnapshot() {
 
 async function collect(usage: { requests: number }, draft: Draft) {
   const tokens = await draft.tokens();
-  const pro = sourceMode() === 'pro';
+  // Ask about the key first: a refused Analyst key moves the whole snapshot to the next access, with its own limits.
+  if (access() === 'analyst') await cgUncached('/key').catch(() => null);
+  const plan = m.collection[access()];
   const now = new Date();
   const errors: string[] = [];
   const seen = new Map<string, { observation: PoolObservation; pools: PoolObservation[]; rank: number | null }>();
@@ -71,7 +73,7 @@ async function collect(usage: { requests: number }, draft: Draft) {
 
   // Reads run together, at the pace of coingecko.ts, and are added in a fixed order.
   const [trending, fresh, launches] = await Promise.all([
-    pages(`${solana}/trending_pools`, 5, { duration: '24h' }), pages(`${solana}/new_pools`, pro ? 10 : 5), launchSamples(),
+    pages(`${solana}/trending_pools`, m.collection.trendingPages, { duration: '24h' }), pages(`${solana}/new_pools`, plan.newPages), launchSamples(),
   ]);
   errors.push(...trending.errors, ...fresh.errors, ...launches.errors);
   // Trending ranks count unique tokens, so "of 100 trending pools" stays a count of distinct markets.
@@ -79,10 +81,10 @@ async function collect(usage: { requests: number }, draft: Draft) {
   add(fresh.found);
   add(launches.found);
 
-  // Refresh the rest of the observed cohort with pools/multi, 50 pools per call with an Analyst key and 30 without. Tracked validation tokens come first.
+  // Refresh the rest of the observed cohort with pools/multi, `batch` pools per call. Tracked validation tokens come first.
   // Half of the remaining budget keeps young tokens current, the other half revisits the tokens read longest ago,
   // so every known token is observed again and states can be compared over days.
-  const budget = pro ? 900 : 120;
+  const budget = plan.known;
   const unseen = [...tokens.values()].filter((token) => !seen.has(token.mint));
   const chosen = new Map<string, { mint: string; pool: string }>();
   const take = (list: StoredToken[], limit: number) => {
@@ -98,7 +100,7 @@ async function collect(usage: { requests: number }, draft: Draft) {
   const last = (token: StoredToken) => token.readings.id.at(-1)!;
   take([...unseen].sort((a, b) => last(a) - last(b) || byMint(a, b)), budget);
   const stale = [...chosen.values()];
-  const batchSize = pro ? 50 : 30;
+  const batchSize = plan.batch;
   const batches = Array.from({ length: Math.ceil(stale.length / batchSize) }, (_, index) => stale.slice(index * batchSize, (index + 1) * batchSize));
   const read = await Promise.all(batches.map((batch) => cg(`${solana}/pools/multi/${batch.map((row) => row.pool).join(',')}`, { include }, 5 * 60000)
     .then(normalizeList).catch((error: Error) => { errors.push(`pools/multi: ${error.message}`); return []; })));

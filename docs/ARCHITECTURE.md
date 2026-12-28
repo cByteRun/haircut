@@ -142,7 +142,7 @@ Every source file, what it does and the test that reads it. `pnpm test` fails wh
 | [audit-mobile.mjs](../scripts/audit-mobile.mjs) | Screens at phone and desktop sizes | |
 | [coingecko-mcp.mjs](../scripts/coingecko-mcp.mjs) | Starts the CoinGecko MCP server for a coding agent on Windows | |
 | [validation/](../validation) | Frozen cases, control recordings and results | |
-| [snapshot.yml](../.github/workflows/snapshot.yml) | Every two hours: collect, check, deploy | |
+| [snapshot.yml](../.github/workflows/snapshot.yml) | At most once in 300 minutes: collect, check, deploy | [coingecko-scope](../test/coingecko-scope.test.ts) |
 | [docs.test.ts](../test/docs.test.ts), [post.ts](../test/post.ts) | Check of these documents; helper for post length | |
 
 ## The rules
@@ -240,7 +240,15 @@ Wording lives in [templates.ts](../server/copy/templates.ts). A sentence is drop
 
 ## CoinGecko API and caching
 
-With an Analyst key, up to four requests run at once, 150 ms apart. Without one, the public GeckoTerminal API is read one request at a time, 2.6 seconds apart. Both back off on rate limits. `pnpm usage` shows the credits left. What each endpoint gives the reader is in the [README](../README.md#how-coingecko-api-is-used).
+The server picks how to reach CoinGecko for every request:
+
+| Access | When | Pace | What it reads |
+| --- | --- | --- | --- |
+| Analyst | `COINGECKO_API` | Up to four requests at once, 150 ms apart | Everything |
+| Demo, free | `COINGECKO_DEMO_API`, for snapshots only | Up to four at once, 700 ms apart | Trending, new and known pools |
+| Keyless | Neither key works | One at a time, 2.6 seconds apart | The same, and trades of a case, from the public GeckoTerminal API |
+
+All back off on rate limits. When CoinGecko refuses a key, the next access takes over and the key is tried again in an hour, so an ended Analyst plan does not stop snapshots. Launch samples, Golden, holders, liquidity events and Wallet Exposure need Analyst and are unavailable without it. `pnpm usage` shows the credits left. What each endpoint gives the reader is in the [README](../README.md#how-coingecko-api-is-used).
 
 | Data | Cached for |
 | --- | --- |
@@ -252,19 +260,27 @@ With an Analyst key, up to four requests run at once, 150 ms apart. Without one,
 | Holders | 60 min |
 | Token image | 24 h |
 
-**Collection.** Locally every `SNAPSHOT_INTERVAL_MINUTES`, 120 by default, 0 to stop. A Vercel function cannot write files, so a hosted app gets snapshots by deployment: once the repository variable `SNAPSHOTS` is `on`, GitHub Actions pulls the store, collects, checks it and deploys it every two hours. By hand it is `pnpm snapshot` and `vercel deploy --prod`.
+**Collection.** Locally every `SNAPSHOT_INTERVAL_MINUTES`, 300 by default, 0 to stop. A Vercel function cannot write files, so a hosted app gets snapshots by deployment: once the repository variable `SNAPSHOTS` is `on`, GitHub Actions pulls the store, collects, checks it and deploys it, at most once in 300 minutes. By hand it is `pnpm snapshot` and `vercel deploy --prod`.
 
-**Budget.** The app has to run for years inside the monthly quotas, so each has a ceiling that code enforces.
+### Budget
 
-| Quota | Usual month | Ceiling |
+The app has to run for years inside free monthly quotas. A month below has 31 days and at most 149 snapshots, one in 300 minutes (`collection.everyMinutes`). Retries are not counted.
+
+| Quota | One snapshot | Ceiling of a month |
 | --- | --- | --- |
-| CoinGecko, 500,000 credits | about 35,000 for collection | 60,000: 372 snapshots of at most 161 requests, not counting retries |
-| GitHub Actions, 2,000 minutes | about 1,100, not yet measured | 1,860: 372 snapshots of 4 minutes, where a run is stopped, and 372 one-minute checks |
+| CoinGecko Analyst, 500,000 credits | about 95 requests, at most 162 | 24,138 |
+| CoinGecko Demo, 10,000 credits | at most 25 | 3,725, and Token Pulse 5,960 on the same account |
+| GitHub Actions, $12 of runner time in private repositories, free in public ones | at most 8 minutes, where a run is stopped | $10.13 with 1,488 one-minute checks on the small runner |
+| Vercel Hobby, 100 deployments a day | 1 deployment | 5 a day |
+| Vercel Hobby, 10 GB of deployments kept | the store, 28 MB, and the code | set the retention below |
 
-- **One snapshot takes about 95 requests:** 23 for lists, 18 to read 900 known pools again, 40 holder counts and the trades of the few tokens whose holders grew. The coin ID and image come with the pools.
-- **One snapshot per two-hour slot.** The job asks every hour, because GitHub starts schedules late or skips them. A failed attempt also takes its slot, so an outage is not retried every hour.
-- **Visitors cannot stop collection.** When 60,000 credits are left in the month, live trades, holders and wallet checks pause and say so; stored cases still open. The number is read from the account, so it also covers other apps on the same key.
+- **What a snapshot reads.** `collection` in [methodology.ts](../shared/methodology.ts) sets it for each access. With an Analyst key: the state of the key, 23 lists, 18 requests for 900 known pools, up to 40 holder counts and at most 80 pages of trades, only for tokens whose holders grew. With a Demo key: 10 lists and 15 requests for 450 known pools.
+- **Why 300 minutes.** The pool change needs a snapshot 6h ± 1h earlier. GitHub started 100 of about 580 scheduled runs of Token Pulse between December 16 and 28, 2026. Applied to those starts, one snapshot in 300 minutes leaves such a pair for 49% of snapshots, in 120 minutes for 44% and in 360 for 38%. Without a pair, Explore Cases shows the last snapshot that has one.
+- **A failed attempt counts,** so an outage is not retried at every start.
+- **Visitors cannot stop collection.** When 70,000 credits are left in the month (`limits.creditsForCollection`), live trades, holders and wallet checks pause and say so; stored cases still open. The number is read from the account, so it also covers Token Pulse, which shares the key and needs up to 41,869. Visitors never spend the Demo key.
 - **The repository does not grow.** The store is a file of the `store` release, and the newest three stay.
+- **The schedule stays on.** GitHub stops the schedule of a public repository after 60 days without activity. Each collection asks to enable it again.
+- **Old deployments are deleted by Vercel.** It keeps them for 30 days by default, about 150 copies of the store, and a team over 10 GB can be blocked from deploying. Set the project's Deployment Retention to 7 days or less, about 35 copies.
 
 ## Answers and caching
 
@@ -272,11 +288,11 @@ Sizes are of the snapshot of 2026-12-27 with 1,341 tokens, as Vercel sends them 
 
 | Answer | Size | Vercel CDN | Browser |
 | --- | --- | --- | --- |
-| Cases | 4 KB | 1 day | 2 min, then ETag |
-| Search list | 65 KB | 1 day | 2 min, then ETag |
+| Cases | 4 KB | 7 days | 2 min, then ETag |
+| Search list | 65 KB | 7 days | 2 min, then ETag |
 | A live case | up to about 11 KB | 15 min, up to 15 more while it refreshes | ETag |
-| A past case with all its trades | up to about 11 KB | 1 day | ETag |
-| PNG card of a named snapshot | about 70 KB | 1 day | 1 day |
+| A past case with all its trades | up to about 11 KB | 7 days | ETag |
+| PNG card of a named snapshot | about 70 KB | 7 days | 1 day |
 | Token image | | 7 days, a monogram 1 hour | 1 day, a monogram 1 hour |
 | Wallet, errors | | Never | Never |
 
@@ -293,7 +309,7 @@ Each row is checked in [security.test.ts](../test/security.test.ts).
 
 | Promise | How |
 | --- | --- |
-| The key stays private | Only the server reads `COINGECKO_API`. No tracked file holds a key |
+| The key stays private | Only the server reads `COINGECKO_API` and `COINGECKO_DEMO_API`. No tracked file holds a key |
 | No one else spends it | Write routes accept the app's own origin. Wallet checks: 6 a minute and 60 a day per connection, 2,000 a day in total. The client accepts Solana paths only |
 | Wallet addresses stay private | Sent in a POST body. Never logged, stored, returned or put in a URL. No signature |
 | Token creators run nothing here | Images come from known hosts, are checked by their first bytes, and are never SVG |

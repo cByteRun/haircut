@@ -11,11 +11,35 @@ const walletBalancesPath = /^\/onchain\/wallets\/[1-9A-HJ-NP-Za-km-z]{32,44}\/ba
 
 type Query = Record<string, string | number | boolean | undefined>;
 
-const key = () => process.env.COINGECKO_API?.trim() || '';
-export const sourceMode = (): 'pro' | 'public' => (key() ? 'pro' : 'public');
-
-let client: Coingecko | undefined;
 const usage = new AsyncLocalStorage<{ requests: number }>();
+
+/**
+ * How a request reaches CoinGecko, docs/ARCHITECTURE.md#coingecko-api-and-caching:
+ * `analyst` with COINGECKO_API; `demo` with the free COINGECKO_DEMO_API, for collection only, so visitors cannot spend
+ * its 10,000 monthly credits; `keyless` through the public GeckoTerminal API.
+ */
+export type Access = 'analyst' | 'demo' | 'keyless';
+const keyOf = (access: Access) => (access === 'analyst' ? process.env.COINGECKO_API : access === 'demo' ? process.env.COINGECKO_DEMO_API : '')?.trim() || '';
+/** A key CoinGecko refused, by the time it is tried again. An ended plan then leaves the app on the next access. */
+const refused = new Map<Access, number>();
+const usable = (access: Access) => !!keyOf(access) && (refused.get(access) ?? 0) <= Date.now();
+export const access = (): Access => (usable('analyst') ? 'analyst' : usage.getStore() && usable('demo') ? 'demo' : 'keyless');
+/** `pro` has the Analyst endpoints; Demo and keyless read the same public set. */
+export const sourceMode = (): 'pro' | 'public' => (access() === 'analyst' ? 'pro' : 'public');
+
+const clients = new Map<string, Coingecko>();
+function clientFor(mode: 'analyst' | 'demo') {
+  const key = keyOf(mode);
+  const id = `${mode}|${key}`;
+  const options = { timeout: 15000, maxRetries: 0, fetchOptions: { redirect: 'error' as const } };
+  if (!clients.has(id)) clients.set(id, mode === 'analyst' ? new Coingecko({ ...options, proAPIKey: key, environment: 'pro' }) : new Coingecko({ ...options, demoAPIKey: key, environment: 'demo' }));
+  return clients.get(id)!;
+}
+/** CoinGecko does not accept the key: 401, a key of another plan (10010, 10011), or no answer about the key itself. */
+function keyRefused(error: unknown, path: string) {
+  if (!(error instanceof Coingecko.APIError)) return false;
+  return error.status === 401 || (path === '/key' && error.status === 403) || /"error_code":(10002|10010|10011)\b/.test(JSON.stringify(error.error ?? null));
+}
 
 /** Count outbound attempts, including retries, for the operation that started them. */
 export function trackCoinGeckoRequests<T>(run: (counter: { requests: number }) => Promise<T>) {
@@ -26,21 +50,23 @@ export function trackCoinGeckoRequests<T>(run: (counter: { requests: number }) =
 const cache = new LRUCache<string, { value: unknown }>({ max: 2000 });
 const pending = new Map<string, Promise<unknown>>();
 
-/** Keep public requests serial; Analyst can overlap four reads while pacing their starts. */
+/** Keep keyless requests serial; a key can overlap four reads while pacing their starts. */
 const lanes: Promise<unknown>[] = Array.from({ length: 4 }, () => Promise.resolve());
 let nextLane = 0;
 let starts = Promise.resolve();
 let last = 0;
 let pausedUntil = 0;
-const spacing = () => (sourceMode() === 'pro' ? 150 : 2600);
+/** Analyst allows 500 requests a minute, Demo 100. */
+const spacing = () => ({ analyst: 150, demo: 700, keyless: 2600 })[access()];
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function pace() {
+  const every = spacing();
   starts = starts.then(async () => {
-    let gap = Math.max(last + spacing(), pausedUntil) - Date.now();
+    let gap = Math.max(last + every, pausedUntil) - Date.now();
     while (gap > 0) {
       await wait(gap);
-      gap = Math.max(last + spacing(), pausedUntil) - Date.now();
+      gap = Math.max(last + every, pausedUntil) - Date.now();
     }
     last = Date.now();
   });
@@ -48,7 +74,7 @@ function pace() {
 }
 
 function enqueue(path: string, query: Query) {
-  const lane = sourceMode() === 'pro' ? nextLane++ % lanes.length : 0;
+  const lane = access() === 'keyless' ? 0 : nextLane++ % lanes.length;
   const params = { ...query };
   const task = lanes[lane].then(() => request(path, params)).catch((error: unknown) => {
     if (error instanceof CoinGeckoError) throw error;
@@ -96,19 +122,16 @@ async function request(path: string, query: Query): Promise<unknown> {
         || (/^networks?$/.test(name) && (name !== 'networks' || value !== 'solana' || path === '/key'))))) {
     throw new CoinGeckoError(400, 'CoinGecko market requests must be scoped to Solana.');
   }
-  if (!scoped && sourceMode() === 'public') {
-    throw new CoinGeckoError(403, 'This endpoint needs COINGECKO_API.');
-  }
-  if (sourceMode() === 'pro' && path !== '/key' && !usage.getStore()) await keepCreditsForCollection();
+  if (access() === 'analyst' && path !== '/key' && !usage.getStore()) await keepCreditsForCollection();
   for (let attempt = 0; ; attempt++) {
+    // Read again on each attempt: a refused key moves the request to the next access.
+    const mode = access();
+    if (!scoped && mode !== 'analyst') throw new CoinGeckoError(403, 'This endpoint needs COINGECKO_API.');
     await pace();
     const counter = usage.getStore();
     if (counter) counter.requests++;
     try {
-      if (sourceMode() === 'pro') {
-        client ??= new Coingecko({ proAPIKey: key(), environment: 'pro', timeout: 15000, maxRetries: 0, fetchOptions: { redirect: 'error' } });
-        return await client.get(path, { query });
-      }
+      if (mode !== 'keyless') return await clientFor(mode).get(path, { query });
       const url = new URL(publicBase + path.slice('/onchain'.length));
       for (const [name, value] of Object.entries(query)) if (value !== undefined) url.searchParams.set(name, String(value));
       const response = await fetch(url, { redirect: 'error', headers: { accept: 'application/json' }, signal: AbortSignal.timeout(15000) });
@@ -120,11 +143,16 @@ async function request(path: string, query: Query): Promise<unknown> {
       return await response.json();
     } catch (error) {
       const status = (error as { status?: number }).status;
+      if (mode !== 'keyless' && keyRefused(error, path)) {
+        refused.set(mode, Date.now() + 3600000);
+        console.warn(`CoinGecko refused the ${mode} key (${status}). Using the next access for an hour.`);
+        continue;
+      }
       if (status === 429) {
         pausedUntil = Math.max(pausedUntil, Date.now() + 5000 * (attempt + 1));
         if (attempt < 4) continue;
       }
-      if (sourceMode() === 'pro' && attempt < 2 && (error instanceof Coingecko.APIConnectionError || status === 408 || status === 409 || (status !== undefined && status >= 500))) {
+      if (mode !== 'keyless' && attempt < 2 && (error instanceof Coingecko.APIConnectionError || status === 408 || status === 409 || (status !== undefined && status >= 500))) {
         await wait(500 * 2 ** attempt);
         continue;
       }

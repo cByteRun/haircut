@@ -40,6 +40,7 @@ const keep = (c: Context, browser: string, edge: number, stale = edge) => {
   c.header('cdn-cache-control', `public, s-maxage=${edge}, stale-while-revalidate=${stale}`);
 };
 const day = 86400;
+const week = 7 * day;
 const hour = 3600;
 app.use('/api/*', async (c, next) => {
   await next();
@@ -61,12 +62,12 @@ const json = (c: Context, value: unknown) => c.body(JSON.stringify(value, (_, it
 
 app.get('/api/cases', async (c) => {
   const view = await cachedCases();
-  keep(c, 'private, max-age=120', day);
+  keep(c, 'private, max-age=120', week);
   return json(c, view);
 });
 app.get('/api/tokens', async (c) => {
   const index = await cachedSearch();
-  keep(c, 'private, max-age=120', day);
+  keep(c, 'private, max-age=120', week);
   return json(c, index);
 });
 // Every token gets an icon: a redirect to an allowed image host, or an SVG monogram. See server/icons.ts.
@@ -80,7 +81,7 @@ app.get('/api/tokens/:mint/icon', async (c) => {
     keep(c, 'public, max-age=3600', hour);
     return c.body(monogram(id, symbol), 200, { 'content-type': 'image/svg+xml', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'" });
   }
-  keep(c, 'public, max-age=86400', 7 * day);
+  keep(c, 'public, max-age=86400', week);
   return 'redirect' in icon ? c.redirect(icon.redirect, 302) : c.body(new Uint8Array(icon.body), 200, { 'content-type': icon.type });
 });
 const selection = (c: Context) => ({
@@ -91,7 +92,7 @@ app.get('/api/tokens/:mint', async (c) => {
   const view = await cachedCase(id, snapshot);
   // A past snapshot with all its trades read does not change again. A live case is as fresh as its fifteen-minute trade read.
   const fixed = view.archived && !!view.who.window?.complete;
-  keep(c, 'private, no-cache', fixed ? day : 900, fixed ? day : 900);
+  keep(c, 'private, no-cache', fixed ? week : 900);
   return json(c, view);
 });
 // Share links that unfurl on X and in chat apps: an Open Graph page, the X draft, and the PNG card that both show.
@@ -132,7 +133,7 @@ app.get('/api/share/token/:mint', async (c) => {
 app.get('/api/share/token/:mint/card.png', async (c) => {
   const { id, snapshot, topic, view } = await sharedCase(c);
   const png = await cachedCard(`${id}|${view.exitCase.asOf}|${topic}`, async () => (await cardPng(view, topic))!);
-  keep(c, snapshot ? 'public, max-age=86400' : 'public, max-age=600', snapshot ? day : 600);
+  keep(c, snapshot ? 'public, max-age=86400' : 'public, max-age=600', snapshot ? week : 600);
   return c.body(new Uint8Array(png), 200, { 'content-type': 'image/png', 'cross-origin-resource-policy': 'cross-origin' });
 });
 // Links to exports of screens that no longer exist open the home page instead of an error.
