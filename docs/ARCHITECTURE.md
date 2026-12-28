@@ -256,14 +256,14 @@ With an Analyst key, up to four requests run at once, 150 ms apart. Without one,
 
 ## Answers and caching
 
-Sizes are of the snapshot of 2026-12-27 with 1,341 tokens, after Brotli. `pnpm cache:audit` measures them again.
+Sizes are of the snapshot of 2026-12-27 with 1,341 tokens, as Vercel sends them with Brotli. `pnpm cache:audit` measures them again.
 
 | Answer | Size | Vercel CDN | Browser |
 | --- | --- | --- | --- |
-| Cases | 3 KB | 1 day | 2 min, then ETag |
-| Search list | 60 KB | 1 day | 2 min, then ETag |
-| A live case | up to 10 KB | 5 min, up to 10 more while it refreshes | ETag |
-| A past case with all its trades | up to 10 KB | 1 day | ETag |
+| Cases | 4 KB | 1 day | 2 min, then ETag |
+| Search list | 65 KB | 1 day | 2 min, then ETag |
+| A live case | up to about 11 KB | 5 min, up to 10 more while it refreshes | ETag |
+| A past case with all its trades | up to about 11 KB | 1 day | ETag |
 | PNG card of a named snapshot | about 70 KB | 1 day | 1 day |
 | Token image | | 7 days, a monogram 1 hour | 1 day, a monogram 1 hour |
 | Wallet, errors | | Never | Never |
