@@ -2,8 +2,8 @@
   <img src="web/public/assets/haircut-mark.svg" width="84" height="84" alt="Haircut logo: a coin with a slice cut off">
   <h1>Haircut</h1>
   <p><strong>Can you sell it before the liquidity is gone?</strong></p>
-  <p>Pick a Solana token and see what a $1,000 sale really returns.</p>
-  <p><a href="#three-minute-route">Three-minute route</a> · <a href="#run-it">Run it</a> · <a href="docs/CONCEPT.md">Concept</a> · <a href="docs/ARCHITECTURE.md">Architecture</a> · <a href="https://www.coingecko.com/en/api">Powered by CoinGecko API</a></p>
+  <p>Estimate the proceeds of a $1,000 sale against a Solana liquidity pool, before fees.</p>
+  <p><a href="https://haircut-phi.vercel.app/"><strong>Open live demo</strong></a> · <a href="#three-minute-route">Three-minute route</a> · <a href="#run-it">Run it</a> · <a href="docs/CONCEPT.md">Concept</a> · <a href="docs/ARCHITECTURE.md">Architecture</a> · <a href="https://www.coingecko.com/en/api">Powered by CoinGecko API</a></p>
 </div>
 
 ![Landing page after a guess: the coin is cut, a $1,000 sale of BALL returns an estimated $627, a 37% haircut](docs/screenshots/landing.png)
@@ -12,7 +12,7 @@
 
 The price of a long-tail token holds only for a tiny sale. A real one moves its own pool, and a pool can drain while the chart still looks calm. The **haircut** is the part of the sale that does not come back.
 
-We sold a hypothetical $1,000 into all 171 constant-product pools of one Solana snapshot (2026-12-27 19:49 UTC):
+We modeled a hypothetical $1,000 into all 171 constant-product pools of one Solana snapshot (2026-12-27 19:49 UTC):
 
 | Pools | Median return | Median haircut | Return less than half |
 | --- | ---: | ---: | ---: |
