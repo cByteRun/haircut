@@ -1,20 +1,21 @@
-import { eq } from 'drizzle-orm';
 import { solscanTx } from '../../shared/links.ts';
 import { methodology } from '../../shared/methodology.ts';
-import type { EvidenceItem, LiquidityEvent, Metrics, State, TokenCase, TokenRow, Trade } from '../../shared/types.ts';
+import type { CaseToken, EvidenceItem, LiquidityEvent, TokenCase, TokenRow, Trade } from '../../shared/types.ts';
 import { cg, num, solana, sourceMode } from '../coingecko.ts';
 import { stateShort } from '../copy/narratives.ts';
 import { say, slot } from '../copy/render.ts';
-import { db } from '../db/client.ts';
-import { tokens } from '../db/schema.ts';
 import { classify } from '../lifecycle/classify.ts';
 import { baselineReturns, exitCase } from '../lifecycle/exit-cost.ts';
 import { tradeRow } from '../lifecycle/flow.ts';
 import { flowWindowOk, liquidityFlow } from '../lifecycle/liquidity.ts';
 import { whoTrades } from '../lifecycle/strip.ts';
 import { topTraders } from '../lifecycle/traders.ts';
-import { latestSnapshot, latestTokenSnapshot, meta, recentTransitions, rowsOf, snapshotHistory, tokenHistory } from '../store.ts';
-import { launchpadOf, mainPool, normalizeList } from '../universe/pools.ts';
+import { storedToken } from '../storage/store.ts';
+import { latestSnapshot, latestTokenSnapshot, meta, readingsOf, rowsOf, snapshotById, type Reading } from '../store.ts';
+import { mainPool, normalizeList } from '../universe/pools.ts';
+
+/** State changes that the case page lists. */
+const timelineSteps = 8;
 
 export class NotFound extends Error {}
 
@@ -44,13 +45,16 @@ export async function liveRow(mint: string): Promise<TokenRow> {
   const result = classify(main.metrics, null, main.poolCreatedAt, now.getTime(), `${mint}|${now.toISOString().slice(0, 13)}`);
   const row: TokenRow = {
     mint, pool: main.pool, symbol: main.symbol, name: main.name, image: main.image, dex: main.dex,
-    launchpad: launchpadOf(mint, main.dex), sector: 'Unclassified', poolCreatedAt: main.poolCreatedAt,
-    firstSeenAt: now.toISOString(), sources: [], trendingRank: null, metrics: main.metrics, previousState: null,
-    changedAt: null, ...result, reason: '',
+    poolCreatedAt: main.poolCreatedAt, trendingRank: null, metrics: main.metrics, previousState: null, ...result, reason: '',
   };
   row.reason = stateShort(row);
   return row;
 }
+
+const caseToken = ({ mint, pool, symbol, name, image, state, score, signals, metrics }: TokenRow): CaseToken => ({
+  mint, pool, symbol, name, image, state, score, signals: signals.map(({ key, hit, evidence }) => ({ key, hit, evidence })),
+  metrics: { reserveUsd: metrics.reserveUsd, volume: { h24: metrics.volume.h24 } },
+});
 
 /** How the trades were read: every trade of the window (`complete`), or the newest pages of it. */
 type TradeRead = { source: 'window' | 'sample'; complete: boolean; from: string | null };
@@ -88,7 +92,7 @@ async function tradesOf(pool: string, until: Date, archived: boolean): Promise<{
  * CoinGecko liquidity events of the pool when they can be read, else reserve changes between stored snapshots.
  * Only a CoinGecko event names an add or a removal; a reserve change between snapshots is read in USD.
  */
-function liquidityEvents(response: { data?: { attributes: any }[] } | null, history: { asOf: Date; metrics: Metrics }[]): { events: LiquidityEvent[]; read: boolean } {
+function liquidityEvents(response: { data?: { attributes: any }[] } | null, history: Reading[]): { events: LiquidityEvent[]; read: boolean } {
   if (response) {
     try {
       return { read: true, events: (response.data ?? []).slice(0, liquidityEventsRead).map(({ attributes: a }): LiquidityEvent => ({
@@ -136,61 +140,60 @@ export async function tokenCase(mint: string, snapshotId?: number): Promise<Toke
   const newest = await latestSnapshot();
   let snapshot = newest;
   if (snapshotId !== undefined && snapshotId !== newest?.id) {
-    [snapshot] = await snapshotHistory(snapshotId);
+    snapshot = await snapshotById(snapshotId);
     if (!snapshot) throw new NotFound('That snapshot is no longer available.');
   }
-  let rows = snapshot ? await rowsOf(snapshot.id, snapshot.asOf) : [];
+  let rows = snapshot ? await rowsOf(snapshot.id) : [];
   let observed: TokenRow | undefined = rows.find((row) => row.mint === mint);
   if (!observed) {
     if (snapshotId !== undefined) throw new NotFound('Token is not in that snapshot.');
     snapshot = await latestTokenSnapshot(mint);
-    rows = snapshot ? await rowsOf(snapshot.id, snapshot.asOf) : [];
+    rows = snapshot ? await rowsOf(snapshot.id) : [];
     observed = rows.find((row) => row.mint === mint);
   }
   const token = observed ?? await liveRow(mint);
-  const until = snapshot?.asOf ?? new Date(token.firstSeenAt);
+  const until = snapshot?.asOf ?? new Date();
   const asOf = until.toISOString();
   const archived = !!observed && snapshot?.id !== newest?.id;
   const seed = `${mint}|${asOf}`;
   const pro = sourceMode() === 'pro';
-  const [tradeRead, allHistory, moves, [stored], holders, liquidityResponse] = await Promise.all([
+  const [tradeRead, stored, holders, liquidityResponse] = await Promise.all([
     optionalEvidence<{ trades: Trade[]; read: TradeRead | null }>(tradesOf(token.pool, until, archived), { trades: [], read: null }),
-    tokenHistory(mint),
-    recentTransitions(20, undefined, mint, until),
-    (await db()).select().from(tokens).where(eq(tokens.mint, mint)),
+    storedToken(mint),
     // Holders and liquidity events are read as they stand now, so a past snapshot goes without them.
     pro && !archived ? optionalEvidence(cg(`${solana}/tokens/${mint}/top_holders`, { holders: 10 }, 3600000), null) as Promise<any> : null,
     pro && !archived ? optionalEvidence(cg(`${solana}/pools/${token.pool}/liquidity_events`, {}, 30 * 60000), null) as Promise<any> : null,
   ]);
-  const history = allHistory.filter((row) => row.asOf <= until);
+  const history = (await readingsOf(stored)).filter((row) => row.asOf <= until);
 
   // Liquidity Flow, docs/ARCHITECTURE.md#pool-change: the stored reading nearest `liquidityFlow.hours` before this one.
   const target = until.getTime() - methodology.liquidityFlow.hours * 3600000;
   const then = history.filter((row) => row.asOf < until)
     .sort((a, b) => Math.abs(a.asOf.getTime() - target) - Math.abs(b.asOf.getTime() - target))[0];
   const flow = liquidityFlow(token, then && flowWindowOk(until, then.asOf)
-    ? { pool: token.pool, dex: token.dex, metrics: then.metrics as Metrics, asOf: then.asOf } : null, until, `${seed}|liquidity`);
+    ? { pool: token.pool, dex: token.dex, metrics: then.metrics, asOf: then.asOf } : null, until, `${seed}|liquidity`);
 
   const { trades, read } = tradeRead;
   const reserveUsd = token.metrics.reserveUsd;
-  const { events: liquidity, read: liquidityRead } = liquidityEvents(liquidityResponse, history.map((row) => ({ asOf: row.asOf, metrics: row.metrics as Metrics })));
+  const { events: liquidity, read: liquidityRead } = liquidityEvents(liquidityResponse, history);
   const first = history[0];
+  // The chart draws the Liquidity Flow window, so only its readings are sent.
+  const reserves = history.filter((row) => flow.from && row.asOf >= new Date(flow.from) && row.metrics.pool === token.pool && row.metrics.reserveUsd != null);
   return {
     meta: { ...await meta(snapshot), asOf },
     archived,
     exitCase: exitCase(token, flow, baselineReturns(rows, asOf), { asOf, snapshotId: snapshot?.id ?? null }),
-    token,
-    coingeckoId: (stored?.info as { coingeckoId?: string } | null)?.coingeckoId ?? null,
+    token: caseToken(token),
+    coingeckoId: stored?.coingeckoId ?? null,
     flow,
-    reserveHistory: history.filter((row) => ((row.metrics as Metrics).pool ?? token.pool) === token.pool && (row.metrics as Metrics).reserveUsd != null)
-      .map((row) => ({ t: row.asOf.getTime(), reserve: (row.metrics as Metrics).reserveUsd! })),
+    reserveHistory: { t: reserves.map((row) => row.asOf.getTime()), reserve: reserves.map((row) => row.metrics.reserveUsd!) },
     who: whoTrades({ trades, reserveUsd, complete: !!read?.complete && read.source === 'window', seed }),
     traders: topTraders({ trades, holders: holders ? holders.data?.attributes?.holders ?? [] : null, read, seed, reserveUsd }),
     timeline: [
       ...(token.poolCreatedAt ? [{ state: 'Launch' as const, at: token.poolCreatedAt }] : []),
-      ...(first ? [{ state: first.state as State, at: first.asOf.toISOString() }] : [{ state: token.state, at: asOf }]),
-      ...[...moves].reverse().map((move) => ({ state: move.to, at: move.at })),
-    ],
+      // Every reading where the state changed is a move.
+      ...(first ? history.filter((row, index) => row.state !== history[index - 1]?.state).map((row) => ({ state: row.state, at: row.asOf.toISOString() })) : [{ state: token.state, at: asOf }]),
+    ].slice(-timelineSteps),
     liquidity, liquiditySource: liquidityRead ? 'coingecko' : 'snapshots',
     evidence: evidenceOf(liquidity.filter((event) => Date.parse(event.at) >= until.getTime() - methodology.tradeWindow.hours * 3600000), trades, seed),
   };

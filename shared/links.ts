@@ -89,3 +89,6 @@ export function tokenLinks(mint: unknown, pool?: unknown, coingeckoId?: unknown)
 
 /** The research product the rules come from: survival study, state feed and forward tests. */
 export const tokenPulse = 'https://github.com/cByteRun/coingecko-long-tail-analytics';
+
+/** Characters of a pool address in the search index: 58^6 values, so two pools of a snapshot do not share one. */
+export const poolPrefix = 6;

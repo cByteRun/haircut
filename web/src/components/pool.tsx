@@ -28,9 +28,8 @@ function ReserveWaterfall({ data }: { data: TokenCase }) {
   if (!flow.from || flow.change == null || !data.meta.asOf) return null;
   const start = Date.parse(flow.from);
   const end = Date.parse(data.meta.asOf);
-  const points = data.reserveHistory.filter(({ t }) => t >= start && t <= end);
-  if (points.length < 2) return null;
-  const values = points.map(({ reserve }) => reserve);
+  const { t: times, reserve: values } = data.reserveHistory;
+  if (values.length < 2) return null;
   const lo = Math.min(...values) * 0.97;
   const hi = Math.max(...values) * 1.01;
   const H = 150; const top = 14; const bottom = 18; const left = 53; const right = 53;
@@ -44,8 +43,8 @@ function ReserveWaterfall({ data }: { data: TokenCase }) {
       {values.slice(1).map((value, index) => {
         const before = values[index];
         const up = value >= before;
-        const from = points[index].t;
-        const to = points[index + 1].t;
+        const from = times[index];
+        const to = times[index + 1];
         const width = x(to) - x(from);
         const yTop = y(Math.max(value, before));
         const height = Math.max(1.5, Math.abs(y(value) - y(before)));

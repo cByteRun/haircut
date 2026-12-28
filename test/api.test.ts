@@ -1,10 +1,10 @@
-import { existsSync, mkdtempSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { app } from '../server/app.ts';
 import { CoinGeckoError } from '../server/coingecko.ts';
-import { DatabaseUnavailable } from '../server/db/client.ts';
+import { StoreUnavailable } from '../server/storage/files.ts';
 import { cachedCase, cachedCases, cachedSearch, syncReads } from '../server/views/cached.ts';
 
 /** HTTP contracts of the screen reads: cache headers, revalidation, old links and errors that name no internals. */
@@ -18,13 +18,13 @@ const path = `/api/tokens/${mint}?snapshot=2292`;
 afterEach(() => { vi.resetAllMocks(); vi.restoreAllMocks(); });
 
 describe('edge cache', () => {
-  it('keeps shared snapshot reads 20 minutes at the edge and two minutes in the browser', async () => {
+  it('keeps shared snapshot reads a day at the edge, which a deployment empties, and two minutes in the browser', async () => {
     vi.mocked(cachedCases).mockResolvedValue({ cases: [] } as never);
     vi.mocked(cachedSearch).mockResolvedValue({ tokens: [] } as never);
     for (const url of ['/api/cases', '/api/tokens']) {
       const response = await app.request(url);
       expect(response.headers.get('cache-control'), url).toBe('private, max-age=120');
-      expect(response.headers.get('cdn-cache-control'), url).toBe('public, s-maxage=1200, stale-while-revalidate=60');
+      expect(response.headers.get('cdn-cache-control'), url).toBe('public, s-maxage=86400, stale-while-revalidate=86400');
     }
   });
 
@@ -37,6 +37,31 @@ describe('edge cache', () => {
     expect(await unchanged.text()).toBe('');
   });
 
+  it('keeps a live case five minutes at the edge and a finished past one a day', async () => {
+    const read = async (archived: boolean, window: object | null) => {
+      vi.mocked(cachedCase).mockResolvedValueOnce({ archived, who: { window } } as never);
+      return (await app.request(path)).headers.get('cdn-cache-control');
+    };
+    expect(await read(false, {})).toBe('public, s-maxage=300, stale-while-revalidate=600');
+    expect(await read(true, null)).toBe('public, s-maxage=300, stale-while-revalidate=600');
+    expect(await read(true, { complete: false })).toBe('public, s-maxage=300, stale-while-revalidate=600');
+    expect(await read(true, { complete: true })).toBe('public, s-maxage=86400, stale-while-revalidate=86400');
+  });
+
+  it('leaves compression to the edge on Vercel, which then can use Brotli', async () => {
+    vi.mocked(cachedCases).mockResolvedValue({ cases: Array.from({ length: 400 }, () => 'a case') } as never);
+    const read = async () => (await app.request('/api/cases', { headers: { 'accept-encoding': 'gzip, br' } })).headers.get('content-encoding');
+    expect(await read()).toBe('gzip');
+    vi.stubEnv('VERCEL', '1');
+    expect(await read()).toBeNull();
+    vi.unstubAllEnvs();
+  });
+
+  it('sends eight digits and keeps null, which a screen shows as unavailable', async () => {
+    vi.mocked(cachedCases).mockResolvedValue({ price: 0.12345678912345, missing: null, zero: 0 } as never);
+    expect(await (await app.request('/api/cases')).text()).toBe('{"price":0.12345679,"missing":null,"zero":0}');
+  });
+
   it('never keeps a wallet check at the edge', async () => {
     const wallet = await app.request('http://app.test/api/wallet', { method: 'POST' });
     expect(wallet.headers.get('cdn-cache-control')).toBeNull();
@@ -45,12 +70,12 @@ describe('edge cache', () => {
 });
 
 describe('errors', () => {
-  it('returns an uncached 503 while the snapshot database is unavailable', async () => {
+  it('returns an uncached 503 while the snapshot store is unavailable', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    vi.mocked(syncReads).mockRejectedValueOnce(new DatabaseUnavailable(new Error('quota exceeded')));
+    vi.mocked(syncReads).mockRejectedValueOnce(new StoreUnavailable('Cannot read tokens/07.json.br'));
     const response = await app.request(path);
     expect(response.status).toBe(503);
-    expect(await response.json()).toEqual({ error: 'Snapshot database is temporarily unavailable. Try again shortly.' });
+    expect(await response.json()).toEqual({ error: 'Stored snapshots are temporarily unavailable. Try again shortly.' });
     expect(response.headers.get('cdn-cache-control')).toBeNull();
     expect(cachedCase).not.toHaveBeenCalled();
   });
@@ -69,26 +94,22 @@ describe('errors', () => {
   });
 });
 
-it('retries in the same process after PGlite becomes available', async () => {
-  const directory = join(mkdtempSync(join(tmpdir(), 'api-retry-')), 'pglite');
-  const lock = `${directory}.lock`;
-  const owner = String(process.ppid);
-  vi.stubEnv('DATABASE_URL', '');
-  vi.stubEnv('PGLITE_DIR', directory);
+it('serves an empty store, then reads it again in the same process when it can', async () => {
+  const directory = join(mkdtempSync(join(tmpdir(), 'api-retry-')), 'store');
+  vi.stubEnv('STORE_DIR', directory);
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
-  writeFileSync(lock, owner);
   const real = await vi.importActual<typeof import('../server/views/cached.ts')>('../server/views/cached.ts');
   vi.mocked(syncReads).mockImplementation(real.syncReads);
   vi.mocked(cachedCases).mockImplementation(real.cachedCases);
   try {
+    mkdirSync(directory);
+    writeFileSync(join(directory, 'manifest.json'), '{ damaged');
     expect((await app.request('/api/cases')).status).toBe(503);
-    expect(readFileSync(lock, 'utf8')).toBe(owner);
-    unlinkSync(lock);
+    rmSync(directory, { recursive: true });
     const recovered = await app.request('/api/cases');
     expect(recovered.status).toBe(200);
     expect(await recovered.json()).toMatchObject({ study: null, cases: [], meta: { asOf: null } });
   } finally {
-    if (existsSync(lock) && readFileSync(lock, 'utf8') === owner) unlinkSync(lock);
     vi.unstubAllEnvs();
   }
-}, 20_000);
+});

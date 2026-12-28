@@ -1,12 +1,10 @@
 import type { states } from './methodology.ts';
 
 export type State = (typeof states)[number];
-export type Source = 'trending' | 'new' | 'launch' | 'cohort';
 /** Lifecycle rule that matched, see docs/ARCHITECTURE.md#states-under-the-verdict. */
 export type StateCode = 'STATE_UNKNOWN_NO_DATA' | 'STATE_DORMANT' | 'STATE_UNKNOWN_FEW_TRADES' | 'STATE_ZOMBIE' | 'STATE_REVIVING'
   | 'STATE_DECLINING_RESERVE' | 'STATE_DECLINING_VOLUME' | 'STATE_DECLINING_HOLD' | 'STATE_ALIVE' | 'STATE_GOLDEN' | 'STATE_UNKNOWN_THIN_RESERVE'
   | 'STATE_ALIVE_GOLDEN_SETUP' | 'STATE_ALIVE_GOLDEN_LOST';
-export type Sector = 'Meme' | 'AI' | 'DeFi' | 'GameFi' | 'Social' | 'Infra' | 'Unclassified';
 
 export interface Signal {
   key: 'repetition' | 'cycling' | 'concentration' | 'turnover' | 'noExpansion';
@@ -17,20 +15,13 @@ export interface Signal {
   evidence: string;
 }
 
-/** Pool metrics as observed in one snapshot. */
+/** Pool metrics as observed in one snapshot: the CoinGecko pool fields that a rule or a screen reads. */
 export interface Metrics {
   priceUsd: number | null;
-  /** Price path rebuilt from CoinGecko price change windows: -24h, -6h, -1h, -30m, -15m, -5m, now. */
-  pricePath: (number | null)[];
-  priceChange24h: number | null;
-  marketCapUsd: number | null;
-  fdvUsd: number | null;
   reserveUsd: number | null;
-  volume: { m5: number | null; h1: number | null; h6: number | null; h24: number | null };
-  trades: { h1: number | null; h6: number | null; h24: number | null };
-  buys24h: number | null;
-  sells24h: number | null;
-  wallets: { h1: number | null; h6: number | null; h24: number | null };
+  volume: { h6: number | null; h24: number | null };
+  trades: { h24: number | null };
+  wallets: { h6: number | null; h24: number | null };
   buyers24h: number | null;
   sellers24h: number | null;
   /** Main pool the metrics were read from. Stored with observations from v0.11 on; absent before. */
@@ -70,16 +61,11 @@ export interface TokenRow {
   name: string;
   image: string | null;
   dex: string;
-  launchpad: string;
-  sector: Sector;
   poolCreatedAt: string | null;
-  firstSeenAt: string;
-  sources: Source[];
   trendingRank: number | null;
   metrics: Metrics;
   state: State;
   previousState: State | null;
-  changedAt: string | null;
   score: number;
   signals: Signal[];
   /** Rule that matched. */
@@ -169,23 +155,6 @@ export interface CasesView {
   controls: { symbol: string; mint: string; reserveUsd: number; sale: SaleEstimate; recordedAt: string }[];
 }
 
-export interface Transition {
-  mint: string;
-  symbol: string;
-  name: string;
-  image: string | null;
-  from: State;
-  to: State;
-  at: string;
-  reason: string;
-  detail: string;
-  marketCapUsd: number | null;
-  volume24h: number | null;
-  poolCreatedAt: string | null;
-  /** Metric pairs from the observation before the move and the one at it, formatted on the server. */
-  changes?: { label: string; before: string; after: string }[];
-}
-
 export interface Meta {
   asOf: string | null;
   snapshotId?: number;
@@ -197,8 +166,6 @@ export interface Meta {
 
 /** Generated text block: a headline with the part to emphasize, a body, short points and labeled notes. */
 export type ExitLevel = 'High' | 'Medium' | 'Low' | 'Unknown';
-
-export interface Candle { t: number; o: number; h: number; l: number; c: number; v: number }
 
 export interface Trade {
   at: string;
@@ -274,29 +241,34 @@ export interface WhoTrades {
   reserveUsd: number | null;
 }
 
+/** The part of a token row that the case page and its share cards read. */
+export interface CaseToken extends Pick<TokenRow, 'mint' | 'pool' | 'symbol' | 'name' | 'image' | 'state' | 'score'> {
+  signals: Pick<Signal, 'key' | 'hit' | 'evidence'>[];
+  metrics: { reserveUsd: number | null; volume: { h24: number | null } };
+}
+
 /** Token Case: one token's sale return with the pool and wallet evidence behind it. */
 export interface TokenCase {
   meta: Meta;
   /** Read from an earlier snapshot than the newest one. */
   archived: boolean;
   exitCase: ExitCase;
-  token: TokenRow;
+  token: CaseToken;
   coingeckoId: string | null;
   flow: LiquidityFlow;
-  /** Stored USD reserves of the main pool, up to this reading. */
-  reserveHistory: { t: number; reserve: number }[];
+  /** Stored USD reserves of the main pool in the Liquidity Flow window, oldest first: `reserve[i]` was read at `t[i]`. */
+  reserveHistory: { t: number[]; reserve: number[] };
   who: WhoTrades;
   traders: TopTraders;
+  /** The launch and the state changes, at most the last eight. */
   timeline: { state: State | 'Launch'; at: string }[];
   liquidity: LiquidityEvent[];
   liquiditySource: 'coingecko' | 'snapshots';
   evidence: EvidenceItem[];
 }
 
-export interface LiveShareCard {
-  post: string[];
-  png: string;
-}
+/** The X draft of a share card. The card itself is a PNG on its own URL. */
+export interface ShareDraft { post: string[] }
 
 export interface WalletHolding {
   mint: string; symbol: string; name: string; image: string | null;
@@ -319,6 +291,7 @@ export interface WalletExposure {
   headline: string; body: string; notes: string[];
 }
 
-/** One row of the token search. */
-export interface SearchToken { mint: string; pool: string; symbol: string; name: string; image: string | null; launchpad: string; trendingRank: number | null; state: State; verdict: Verdict }
-export interface SearchIndex { meta: Meta; tokens: SearchToken[] }
+/** One row of the token search. `pool` is the first `poolPrefix` characters of its main pool, enough to match a pasted address. */
+export interface SearchToken { mint: string; pool: string; symbol: string; name: string; trendingRank: number | null; verdict: Verdict }
+/** GET /api/tokens: the rows as columns. Icons come from their own route, so the list stays small. */
+export interface SearchIndex { meta: Meta; tokens: { [Key in keyof SearchToken]: SearchToken[Key][] } }

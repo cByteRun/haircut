@@ -6,7 +6,7 @@ import { fitsPost } from './post.ts';
 import type { LiquidityFlow, State, TokenCase, TokenRow } from '../shared/types.ts';
 import { baselineReturns, exitCase, exitStudy, sharpestCases, verdictOf } from '../server/lifecycle/exit-cost.ts';
 import { liquidityFlow } from '../server/lifecycle/liquidity.ts';
-import { caseShare } from '../server/media/card.ts';
+import { cardPng, shareModel } from '../server/media/card.ts';
 import { readCases, replay } from '../scripts/cases.ts';
 
 /** Exit cost, docs/ARCHITECTURE.md#sale-and-haircut. Synthetic pools, plus the frozen real cases where named. */
@@ -120,11 +120,13 @@ describe('frozen real cases', () => {
       expect(read.headline && read.why && read.caveat).toBeTruthy();
       expect(`${read.headline} ${read.why}`).not.toMatch(/undefined|NaN|\{\{/);
       const view = { exitCase: read, token, flow: reading, who: { window: null, groups: [], points: [] } } as unknown as TokenCase;
-      const card = await caseShare(view, 'exit');
-      if (read.now.returnUsd == null) return expect(card).toBeNull();
+      const card = shareModel(view, 'exit');
+      const png = await cardPng(view, 'exit');
+      if (read.now.returnUsd == null) return expect([card, png]).toEqual([null, null]);
       expect(fitsPost(card!.post)).toBe(true);
       expect(card!.post.join(' ')).toMatch(/Estimate/);
-      expect(card!.png.length).toBeGreaterThan(10000);
+      expect(png!.subarray(1, 4).toString()).toBe('PNG');
+      expect(png!.length).toBeGreaterThan(8000);
     });
   }
 });

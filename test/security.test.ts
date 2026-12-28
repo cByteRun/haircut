@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 /**
  * Security and privacy invariants. The CoinGecko key stays on the server and out of Git, other sites cannot spend
  * it, and a visitor's wallet address is never returned, logged, cached under its own value or placed in a URL.
- * Network and database are mocked: these tests make no external call.
+ * Network and stored snapshots are mocked: these tests make no external call.
  */
 
 // A real, public exchange address used as test input only.
@@ -128,13 +128,10 @@ describe('API key protection', () => {
     expect((await walletRequest(JSON.stringify({ address: 'x'.repeat(600) }))).status).toBe(413);
   });
 
-  it('lets no visitor trigger collection on a hosted deployment, and needs a cron secret there', async () => {
+  it('lets no visitor trigger collection on a hosted deployment', async () => {
     process.env.VERCEL = '1';
     expect((await app.request('http://app.test/api/snapshots/refresh', { method: 'POST' })).status).toBe(403);
-    const secret = process.env.CRON_SECRET;
-    delete process.env.CRON_SECRET;
-    expect((await app.request('http://app.test/api/cron/snapshot')).status).toBe(503);
-    if (secret) process.env.CRON_SECRET = secret;
+    expect((await app.request('http://app.test/api/cron/snapshot')).status).toBe(404);
   });
 
   it('sends protective headers on API responses', async () => {
@@ -166,7 +163,7 @@ describe('repository hygiene', () => {
     expect(ignore).toContain('.env');
     expect(ignore).toContain('/data/');
     const example = readFileSync('.env.example', 'utf8');
-    for (const name of ['COINGECKO_API', 'DATABASE_URL', 'CRON_SECRET']) expect(example).toMatch(new RegExp(`^${name}=$`, 'm'));
+    for (const name of ['COINGECKO_API', 'STORE_DIR']) expect(example).toMatch(new RegExp(`^${name}=$`, 'm'));
   });
 
   it('keeps the key on the server: browser code reads no environment and calls no CoinGecko host', () => {

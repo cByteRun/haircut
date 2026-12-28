@@ -12,8 +12,9 @@ export interface HolderInput {
   top: { value: number | null; percentage: number | null; label: string | null }[] | null;
   /** `holders.distribution_percentage.top_10` from token info, in percent. */
   top10Percent: number | null;
-  marketCapUsd: number | null;
-  fdvUsd: number | null;
+  /** In cases frozen until 2026-12-28. */
+  marketCapUsd?: number | null;
+  fdvUsd?: number | null;
 }
 
 /** A frozen real observation, written by scripts/freeze-case.ts. */
@@ -21,7 +22,7 @@ export interface Case {
   id: string;
   group: string;
   question: string;
-  token: { mint: string; symbol: string; name: string; pool: string; dex: string; launchpad: string; sector: string; poolCreatedAt: string | null };
+  token: { mint: string; symbol: string; name: string; pool: string; dex: string; launchpad?: string; sector?: string; poolCreatedAt: string | null };
   snapshot: { id: number; asOf: string; source: string; trendingRank: number | null };
   /** `code` and `reserveHigh` (the highest reserve in `reserveWindowHours` before the snapshot) from cases frozen on 2026-12-14 on. */
   previous: { asOf: string; state: State; reserveUsd: number | null; metrics?: Metrics | null; code?: StateCode | null; reserveHigh?: number | null } | null;
@@ -30,7 +31,7 @@ export interface Case {
   holders: HolderInput;
   tradeSample: { fetchedAt: string; minutesAfterSnapshot: number; trades: Trade[] };
   evidence: { pool: string; token: string; largestTrades: { usd: number; kind: string; wallet: string; tx: string }[]; top5WalletShare: number | null };
-  /** What Haircut wrote to the database at the snapshot, under the methodology version of that time. */
+  /** What Haircut stored at the snapshot, under the methodology version of that time. */
   stored: { methodology: string; state: State; code: StateCode | null; score: number; why: string };
   /** The same token's observation about `liquidityFlow.hours` earlier, for Liquidity Flow. Cases frozen before it have none. */
   flowBefore?: { asOf: string; metrics: Metrics } | null;
@@ -59,7 +60,7 @@ export const readCases = (): Case[] => readdirSync(caseDir).filter((file) => fil
 
 const cents = (value: number | null | undefined) => (value == null ? null : Math.round(value * 100) / 100);
 
-/** Recompute everything a case pins, with no network and no database. */
+/** Recompute everything a case pins, with no network and no store. */
 export function replay(c: Case) {
   const seed = `${c.token.mint}|${c.snapshot.asOf}`;
   const state = classify(c.metrics, c.previous ? {

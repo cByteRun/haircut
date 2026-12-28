@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Copy, Download, ExternalLink, Share2 } from 'lucide-react';
 import { shareTopics, xLength, xLimit, type ShareTopic } from '@shared/share';
-import type { LiveShareCard, TokenCase } from '@shared/types';
+import type { ShareDraft, TokenCase } from '@shared/types';
 import { LoadingPanel } from '@/components/loading';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -14,10 +14,10 @@ function ShareDialog({ data, topic, onClose }: { data: TokenCase; topic: ShareTo
   const [copied, setCopied] = useState('');
   const params = new URLSearchParams({ topic });
   if (snapshotId != null) params.set('snapshot', String(snapshotId));
-  const card = useQuery({ queryKey: ['share', mint, topic, snapshotId], staleTime: Infinity, retry: 1, queryFn: ({ signal }) => get<LiveShareCard>(`/api/tokens/${mint}/share?${params}`, signal) });
+  const card = useQuery({ queryKey: ['share', mint, topic, snapshotId], staleTime: Infinity, retry: 1, queryFn: ({ signal }) => get<ShareDraft>(`/api/tokens/${mint}/share?${params}`, signal) });
   // The link unfurls on X as this card, then opens the case.
   const link = new URL(`/api/share/token/${mint}?${params}`, location.origin).href;
-  const png = card.data && `data:image/png;base64,${card.data.png}`;
+  const png = `/api/share/token/${mint}/card.png?${params}`;
   const text = card.data ? attributedPost(card.data.post, link) : '';
   const copy = async (value: string, what: string) => {
     try { await navigator.clipboard.writeText(value); setCopied(`${what} copied`); } catch { setCopied('Clipboard unavailable. Select the text to copy it.'); }
@@ -33,7 +33,7 @@ function ShareDialog({ data, topic, onClose }: { data: TokenCase; topic: ShareTo
           ? <div className="text-sm"><p role="alert">Could not build the card. {card.error.message}</p><Button className="mt-3" size="sm" variant="outline" onClick={() => void card.refetch()}>Try again</Button></div>
           : <LoadingPanel compact title="Drawing the card…" />
           : <div className="grid min-w-0 gap-4 md:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)] md:items-start">
-            <img src={png} width={1200} height={675} alt={`Share card: ${card.data.post[0]}`} className="h-auto w-full rounded-lg border" />
+            <img src={png} width={1200} height={675} alt={`Share card: ${card.data.post[0]}`} className="aspect-[16/9] h-auto w-full rounded-lg border bg-muted" />
             <div className="min-w-0">
               <div className="flex justify-between text-[12px] text-muted-foreground"><span>X draft</span><span className="num">{xLength(text)} / {xLimit}</span></div>
               <p className="mt-1.5 text-[14px] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]">{text}</p>

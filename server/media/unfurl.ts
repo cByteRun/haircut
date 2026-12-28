@@ -41,14 +41,11 @@ export function unfurlHtml({ title, description, image, target, origin }: Unfurl
 </body></html>`;
 }
 
-/** A rendered token card: the headline, the line under it, the state it reads, the X draft and the PNG. */
-export interface TokenCard { headline: string; dek: string | null; state: string; post: string[]; png: string }
-
-/** Last rendered cards by key, so crawlers asking for the page and its image do not render twice. */
-const cache = new Map<string, { at: number; value: Promise<TokenCard> }>();
+/** Last rendered cards by key, so a crawler and a reader of the same card do not render it twice. */
+const cache = new Map<string, { at: number; value: Promise<Buffer> }>();
 const cacheMs = 10 * 60000;
 
-export function cachedCard(key: string, render: () => Promise<TokenCard>) {
+export function cachedCard(key: string, render: () => Promise<Buffer>) {
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < cacheMs) return hit.value;
   const value = render();

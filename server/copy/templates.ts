@@ -5,7 +5,7 @@
 export type Context =
   | 'autopsy_evidence' | 'autopsy_strip' | 'autopsy_traders' | 'exit_case'
   | 'exit_study' | 'golden_fail' | 'liquidity_flow' | 'liquidity_tag' | 'notice' | 'signal' | 'state_reason' | 'state_short'
-  | 'transition' | 'wallet' | 'x_post';
+  | 'wallet' | 'x_post';
 
 export interface Template {
   code: string;
@@ -182,15 +182,4 @@ export const templates: Template[] = [
   t('GFAIL_READ', 'golden_fail', 'the trades since the previous snapshot could not be read whole'),
   t('GFAIL_ENTRIES', 'golden_fail', '{{entries_held}} of {{entries}} large entries kept {{hold_conviction}} of their buys, {{min_entries}} needed', 'no large entry of the setup to follow'),
   t('GFAIL_RESERVE', 'golden_fail', 'the reserve moved {{golden_reserve_change}} since the previous reading, the limit is {{golden_reserve_drop}}', 'no reserve change to compare'),
-  // A stored move between two states.
-  t('TRANS_STATE', 'transition', '{{from}} → {{to}} at {{as_of}}.'),
-  t('TRANS_WINDOW', 'transition', 'Previous observation: {{before_at}}.'),
-  t('TRANS_RESERVE', 'transition', 'Reported reserve: {{before}} → {{after}}.'),
-  t('TRANS_TRADES', 'transition', '24h trades: {{before}} → {{after}}.'),
-  t('TRANS_WALLETS', 'transition', '24h wallets: {{before}} → {{after}}.'),
-  t('TRANS_SCORE', 'transition', 'Zombie signals: {{before}} → {{after}} of {{signals_total}}.'),
-  t('TRANS_RATE', 'transition', '6h hourly volume vs. 24h average: {{before}} → {{after}}.'),
-  t('TRANS_PRIOR_THIN_ALIVE', 'transition',
-    'The earlier Alive rule had no minimum reserve. A reserve drop was measured relative to the prior observation, so a reserve that stayed near zero could pass that check. Under {{version}}, a reserve below {{min_lifecycle_reserve}} with trades in 24h is Unknown.'),
-  t('TRANS_MISSING', 'transition', 'Stored observations are unavailable for this comparison.'),
 ];

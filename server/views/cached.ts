@@ -1,4 +1,5 @@
 import type { CasesView, SearchIndex, TokenCase } from '../../shared/types.ts';
+import { poolPrefix } from '../../shared/links.ts';
 import { verdictOf } from '../lifecycle/exit-cost.ts';
 import { invalidateReads, readCache } from '../read-cache.ts';
 import { dataVersion, latestSnapshot, meta } from '../store.ts';
@@ -36,10 +37,10 @@ export const cachedSearch = async () => searchViews(await key(), async () => {
   const { rows, flows } = snapshot ? await rowsWithFlow(snapshot) : { rows: [], flows: new Map() };
   return {
     meta: await meta(snapshot),
-    tokens: rows.map((row) => ({
-      mint: row.mint, pool: row.pool, symbol: row.symbol, name: row.name, image: row.image, launchpad: row.launchpad,
-      trendingRank: row.trendingRank, state: row.state, verdict: verdictOf(row, flows.get(row.mint)).verdict,
-    })),
+    tokens: {
+      mint: rows.map((row) => row.mint), pool: rows.map((row) => row.pool.slice(0, poolPrefix)), symbol: rows.map((row) => row.symbol), name: rows.map((row) => row.name),
+      trendingRank: rows.map((row) => row.trendingRank), verdict: rows.map((row) => verdictOf(row, flows.get(row.mint)).verdict),
+    },
   };
 });
 

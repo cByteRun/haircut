@@ -11,15 +11,9 @@
       "destination": "/index.html"
     }
   ],
-  "crons": [
-    {
-      "path": "/api/cron/snapshot?scheduled=1",
-      "schedule": "37 3 * * *"
-    }
-  ],
   "functions": {
     "api/index.ts": {
-      "includeFiles": "validation/**"
+      "includeFiles": "{validation,data/store}/**"
     }
   },
   "headers": [

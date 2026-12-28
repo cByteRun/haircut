@@ -84,8 +84,11 @@ export const methodology = {
   traders: { rows: 8, evenShare: 0.05 },
   /** Holder count series for the Golden check: days of CoinGecko `holders_chart` read and its cache. */
   holders: { days: 7, cacheMinutes: 60 },
-  /** Hosted daily retention keeps all observations for at least 72h and one snapshot per older UTC day. */
-  history: { days: 35, hostedRows: 350_000, hostedHotHours: 72 },
+  /**
+   * Snapshots stored in full, docs/ARCHITECTURE.md#storage: the newest `recent`, then one per `slotHours` for `slotDays`,
+   * then one a day. State, reserve and price of every token at every snapshot stay for `days`.
+   */
+  history: { days: 35, recent: 72, slotHours: 6, slotDays: 14 },
   /**
    * Golden (v0.14), docs/ARCHITECTURE.md#states-under-the-verdict. Two steps, so one burst of trades cannot make a token Golden.
    * Golden Setup: a token that would read Alive passes all six checks on the trades of the last `flowHours` read from

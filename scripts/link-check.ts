@@ -1,17 +1,16 @@
 /**
- * pnpm validate:links [api-url] — check that every external link Haircut offers for the newest snapshot opens the
- * token's own page. Reads the token list from a running server (default http://localhost:8787/api/tokens), so it never
- * opens the database. Each main pool is looked up in CoinGecko `onchain/networks/solana/pools/multi` (GeckoTerminal
- * serves the same pool index): the pool must exist and its base or quote token must be the mint, or the GeckoTerminal
- * link would show another asset. Solscan links need a valid mint address. Exit code 1 on any failure.
+ * pnpm validate:links — check that every external link Haircut offers for the newest stored snapshot opens the token's
+ * own page. Each main pool is looked up in CoinGecko `onchain/networks/solana/pools/multi` (GeckoTerminal serves the
+ * same pool index): the pool must exist and its base or quote token must be the mint, or the GeckoTerminal link would
+ * show another asset. Solscan links need a valid mint address. Exit code 1 on any failure.
  */
 import { cg, solana } from '../server/coingecko.ts';
+import { latestSnapshot, rowsOf } from '../server/store.ts';
 import { isSolanaAddress, tokenLinks } from '../shared/links.ts';
 
-const api = process.argv[2] ?? `http://localhost:${process.env.API_PORT ?? 8787}/api/tokens`;
-const response = await fetch(api);
-if (!response.ok) throw new Error(`${api} answered ${response.status}. Start the server first.`);
-const { tokens, meta } = await response.json() as { tokens: { mint: string; pool: string | null; symbol: string }[]; meta: { asOf: string | null } };
+const snapshot = await latestSnapshot();
+if (!snapshot) throw new Error('The store has no snapshot. Run `pnpm snapshot` first.');
+const tokens = await rowsOf(snapshot.id);
 
 const failures: string[] = [];
 const noPool = tokens.filter((token) => !tokenLinks(token.mint, token.pool)[0].href);
@@ -36,7 +35,7 @@ for (let i = 0; i < withPool.length; i += 30) {
   }
 }
 
-console.log(`Snapshot ${meta.asOf ?? 'none'}: ${tokens.length} tokens.`);
+console.log(`Snapshot ${snapshot.asOf.toISOString()}: ${tokens.length} tokens.`);
 console.log(`GeckoTerminal: ${found} of ${withPool.length} pools found, ${matched} of ${found} trade the token's own mint; ${noPool.length} tokens without a valid pool (button disabled).`);
 console.log(`Solscan: ${tokens.length - badMint.length} of ${tokens.length} mints are valid addresses.`);
 if (failures.length) {

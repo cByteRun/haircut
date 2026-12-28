@@ -1,7 +1,7 @@
 import { methodology as m } from '../../shared/methodology.ts';
 import type { Metrics, Signal, State, StateCode, TokenRow } from '../../shared/types.ts';
 import { entryHolds, flowEdge, twoWayShare } from '../lifecycle/flow.ts';
-import { join, say, slot, type Slot, type Slots } from './render.ts';
+import { say, slot, type Slots } from './render.ts';
 
 /** Methodology constants every template may cite. */
 export const constants: Slots = {
@@ -119,19 +119,9 @@ function stateSlots({ metrics, score, signals, previousState, reserveChange, pre
   };
 }
 
-/** Full reason for a state: stored with the observation and used as the transition reason. */
+/** Full reason for a state, stored with the observation. */
 export const stateReason = (input: StateInput, seed: string) =>
   say(input.code, 'state_reason', stateSlots(input, false), seed) ?? say(input.code, 'state_reason', { ...constants }, seed) ?? '';
-
-/** Code of an observation stored before codes were persisted. */
-export function legacyCode(row: Pick<TokenRow, 'state' | 'metrics' | 'poolCreatedAt'>): StateCode {
-  const { state, metrics } = row;
-  if (state === 'Unknown') return metrics.reserveUsd == null || metrics.trades.h24 == null ? 'STATE_UNKNOWN_NO_DATA' : 'STATE_UNKNOWN_FEW_TRADES';
-  if (state === 'Declining') {
-    return volumeDecay(metrics) ? 'STATE_DECLINING_VOLUME' : 'STATE_DECLINING_RESERVE';
-  }
-  return `STATE_${state.toUpperCase()}` as StateCode;
-}
 
 /** Short reason for a Screener row. Falls back to the stored reason when an input is missing. */
 export const stateShort = (row: TokenRow) => say(row.code, 'state_short', stateSlots({ ...row, code: row.code }, true), `${row.mint}|short`) ?? row.why;
@@ -139,29 +129,3 @@ export const stateShort = (row: TokenRow) => say(row.code, 'state_short', stateS
 const observedReserve = (reserve: number | null | undefined) => reserve != null && reserve > 0 && reserve < 0.01
   ? slot.text(`$${reserve.toLocaleString('en-US', { maximumSignificantDigits: 3 })}`)
   : slot.usd(reserve);
-
-export type TransitionMetrics = Pick<Metrics, 'reserveUsd' | 'marketCapUsd' | 'fdvUsd'>
-  & Parameters<typeof rates>[0] & { trades: Pick<Metrics['trades'], 'h24'> };
-
-export function transitionDetail(from: State, to: State, at: string, reason: string,
-  before: { at: string; metrics: TransitionMetrics; score: number } | null, after: { metrics: TransitionMetrics; score: number } | null) {
-  const line = (code: string, slots: Slots = {}) => say(code, 'transition', { ...constants, ...slots }, at);
-  const compare = (code: string, before: Slot | null, after: Slot | null) => line(code, { before, after });
-  const reserve = after?.metrics.reserveUsd;
-  return join([
-    line('TRANS_STATE', { from: slot.text(from), to: slot.text(to), as_of: slot.time(at) }),
-    reason,
-    before && after ? line('TRANS_WINDOW', { before_at: slot.time(before.at) }) : line('TRANS_MISSING'),
-    before && after && compare('TRANS_RESERVE', observedReserve(before.metrics.reserveUsd), observedReserve(reserve)),
-    before && after && compare('TRANS_TRADES', slot.count(before.metrics.trades.h24), slot.count(after.metrics.trades.h24)),
-    before && after && compare('TRANS_WALLETS', slot.count(before.metrics.wallets.h24), slot.count(after.metrics.wallets.h24)),
-    before && after && compare('TRANS_SCORE', slot.count(before.score), slot.count(after.score)),
-    before && after && compare('TRANS_RATE', slot.change(rates(before.metrics).rateChange), slot.change(rates(after.metrics).rateChange)),
-    to === 'Alive' && reserve != null && reserve < m.minLifecycleReserve && line('TRANS_PRIOR_THIN_ALIVE'),
-  ].filter((clause): clause is string => typeof clause === 'string' && clause.length > 0));
-}
-
-/** Remove retired wording at read time while preserving the recorded evidence. */
-export function cleanArchivedEvidence(text: string): string {
-  return text.replace(/\s*(?:Heuristic[ ·,]+)?manipulation\s+not\s+proven\.?/gi, '').trim();
-}

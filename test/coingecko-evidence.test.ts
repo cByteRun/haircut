@@ -26,8 +26,8 @@ function responseRow(index: number, poolIndex: number, reserve: number, price = 
 }
 function observations(data: ReturnType<typeof responseRow>[]): TokenRow[] {
   return normalizeList({ data }).map((row) => ({
-    ...row, metrics: { ...row.metrics, pool: row.pool }, launchpad: 'Pump.fun', sector: 'Meme',
-    firstSeenAt: then.asOf.toISOString(), sources: [], trendingRank: null, previousState: null, changedAt: null,
+    ...row, metrics: { ...row.metrics, pool: row.pool },
+    trendingRank: null, previousState: null,
     state: row.mint === mint(1) ? 'Zombie' : 'Alive', code: row.mint === mint(1) ? 'STATE_ZOMBIE' : 'STATE_ALIVE',
     score: row.mint === mint(1) ? 3 : 0, signals: [], why: '', reason: '',
   }));

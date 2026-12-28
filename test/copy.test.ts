@@ -8,9 +8,9 @@ import { classify } from '../server/lifecycle/classify.ts';
 
 /** Synthetic pool metrics for tests only. */
 const metrics = (patch: Partial<Metrics> = {}): Metrics => ({
-  priceUsd: 0.01, pricePath: [], priceChange24h: 5, marketCapUsd: 1e6, fdvUsd: 1e6, reserveUsd: 40000,
-  volume: { m5: 100, h1: 2000, h6: 12000, h24: 48000 }, trades: { h1: 40, h6: 240, h24: 960 },
-  buys24h: 500, sells24h: 460, wallets: { h1: 30, h6: 150, h24: 400 }, buyers24h: 260, sellers24h: 220,
+  priceUsd: 0.01, reserveUsd: 40000,
+  volume: { h6: 12000, h24: 48000 }, trades: { h24: 960 },
+  wallets: { h6: 150, h24: 400 }, buyers24h: 260, sellers24h: 220,
   ...patch,
 });
 
@@ -82,8 +82,8 @@ describe('check', () => {
 
 describe('classify', () => {
   it('writes a traced Zombie reason with the caveat', () => {
-    const zombie = classify(metrics({ volume: { m5: 0, h1: 0, h6: 120000, h24: 480000 }, trades: { h1: 0, h6: 2000, h24: 4000 },
-      wallets: { h1: 5, h6: 40, h24: 50 }, buyers24h: 45, sellers24h: 45 }), null, null, Date.now(), 'mint|t');
+    const zombie = classify(metrics({ volume: { h6: 120000, h24: 480000 }, trades: { h24: 4000 },
+      wallets: { h6: 40, h24: 50 }, buyers24h: 45, sellers24h: 45 }), null, null, Date.now(), 'mint|t');
     expect(zombie.state).toBe('Zombie');
     expect(zombie.code).toBe('STATE_ZOMBIE');
     expect(zombie.why).toMatch(/signals/i);
@@ -91,7 +91,7 @@ describe('classify', () => {
   });
 
   it('reports Unknown with the trade count when trades are few', () => {
-    const result = classify(metrics({ trades: { h1: 1, h6: 2, h24: 4 } }), null, null, Date.now(), 'mint|t');
+    const result = classify(metrics({ trades: { h24: 4 } }), null, null, Date.now(), 'mint|t');
     expect(result.code).toBe('STATE_UNKNOWN_FEW_TRADES');
     expect(result.why).toMatch(/\b4\b/);
   });
@@ -99,9 +99,9 @@ describe('classify', () => {
   describe('volume Declining', () => {
     // Synthetic: 6h rate −60% (h6 4,800 of h24 48,000) on a two-day-old pool; −20% and −40% for the other cases.
     const old = new Date(Date.now() - 48 * 3600000).toISOString();
-    const slow = metrics({ volume: { m5: 10, h1: 600, h6: 4800, h24: 48000 } });
-    const steady = metrics({ volume: { m5: 100, h1: 1500, h6: 9600, h24: 48000 } });
-    const easing = metrics({ volume: { m5: 50, h1: 1200, h6: 7200, h24: 48000 } });
+    const slow = metrics({ volume: { h6: 4800, h24: 48000 } });
+    const steady = metrics({ volume: { h6: 9600, h24: 48000 } });
+    const easing = metrics({ volume: { h6: 7200, h24: 48000 } });
 
     it('stays Alive on a single slow reading', () => {
       const result = classify(slow, { state: 'Alive', reserveUsd: 40000, metrics: steady }, old, Date.now(), 'mint|t');

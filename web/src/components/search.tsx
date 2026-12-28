@@ -18,13 +18,13 @@ export function TokenSearch({ autoFocus, onDone, inline }: { autoFocus?: boolean
   const text = query.trim();
   const isMint = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(text);
   const results = useMemo(() => {
-    const list = index.data?.tokens ?? [];
+    const list = index.data ?? [];
     const q = text.toLowerCase();
     if (!q) return list.filter((row) => row.trendingRank != null).sort((a, b) => a.trendingRank! - b.trendingRank!).slice(0, 6);
     const rank = (symbol: string) => (symbol === q ? 0 : symbol.startsWith(q) ? 1 : 2);
-    return list.filter((row) => row.symbol.toLowerCase().includes(q) || row.name.toLowerCase().includes(q) || row.mint === text || row.pool === text)
+    return list.filter((row) => row.symbol.toLowerCase().includes(q) || row.name.toLowerCase().includes(q) || row.mint === text || (isMint && text.startsWith(row.pool)))
       .sort((a, b) => rank(a.symbol.toLowerCase()) - rank(b.symbol.toLowerCase())).slice(0, 8);
-  }, [index.data, text]);
+  }, [index.data, text, isMint]);
   const options = [...results.map((row) => row.mint), ...(isMint && !results.some((row) => row.mint === text) ? [text] : [])];
   const go = (mint: string | undefined) => { if (!mint) return; setQuery(''); setFocused(false); onDone?.(); navigate(`/case/${mint}`); };
   const open = !inline || focused;
@@ -50,7 +50,7 @@ export function TokenSearch({ autoFocus, onDone, inline }: { autoFocus?: boolean
             return (
               <button key={mint} id={`${id}-${at}`} type="button" role="option" aria-selected={at === active} tabIndex={-1} onMouseDown={(event) => event.preventDefault()} onMouseEnter={() => setActive(at)} onClick={() => go(mint)}
                 className={cn('flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-2 text-left', at === active && 'bg-accent')}>
-                {row ? <><TokenAvatar image={row.image} mint={row.mint} symbol={row.symbol} size={26} /><span className="min-w-0 flex-1"><span className="block truncate text-[14px] font-medium">{row.symbol}</span><span className="block truncate text-[12px] text-muted-foreground">{row.name}</span></span><VerdictBadge verdict={row.verdict} className="text-[12px]" /></>
+                {row ? <><TokenAvatar image={null} mint={row.mint} symbol={row.symbol} size={26} /><span className="min-w-0 flex-1"><span className="block truncate text-[14px] font-medium">{row.symbol}</span><span className="block truncate text-[12px] text-muted-foreground">{row.name}</span></span><VerdictBadge verdict={row.verdict} className="text-[12px]" /></>
                   : <span className="truncate text-[14px]">Read {mint} live</span>}
               </button>
             );

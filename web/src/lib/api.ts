@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { CasesView, SearchIndex, TokenCase, WalletExposure } from '@shared/types';
+import type { CasesView, SearchIndex, SearchToken, TokenCase, WalletExposure } from '@shared/types';
 
 export class ApiError extends Error {
   readonly status: number;
@@ -36,14 +36,15 @@ const retry = (failures: number, error: Error) => failures < 2 && (!(error insta
 
 export const useCases = () => useQuery({ queryKey: ['cases'], ...live, retry, placeholderData: keepPreviousData, queryFn: ({ signal }) => get<CasesView>('/api/cases', signal) });
 
-export const useSearch = (enabled: boolean) => useQuery({ queryKey: ['search'], ...live, retry, enabled, queryFn: ({ signal }) => get<SearchIndex>('/api/tokens', signal) });
+const searchRows = ({ tokens }: SearchIndex): SearchToken[] => tokens.mint.map((mint, index) => ({
+  mint, pool: tokens.pool[index], symbol: tokens.symbol[index], name: tokens.name[index], trendingRank: tokens.trendingRank[index], verdict: tokens.verdict[index],
+}));
+export const useSearch = (enabled: boolean) => useQuery({ queryKey: ['search'], ...live, retry, enabled, select: searchRows, queryFn: ({ signal }) => get<SearchIndex>('/api/tokens', signal) });
 
 export const useTokenCase = (mint: string | undefined, snapshot?: string) => useQuery({
   queryKey: ['case', mint, snapshot], ...(snapshot ? pinned : live), retry, enabled: !!mint,
   queryFn: ({ signal }) => get<TokenCase>(`/api/tokens/${mint}${snapshot ? `?snapshot=${encodeURIComponent(snapshot)}` : ''}`, signal),
 });
-
-export type Seal = { id: string; snapshotAsOf: string; lockedAt: string; methodology: string; rules: string; tokens: number; sha256: string; hashMatches: boolean };
 
 /** When the home read reports a new snapshot, every unpinned read refreshes with it. */
 export function useSnapshotSync(snapshotId: number | undefined) {

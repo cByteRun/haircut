@@ -23,7 +23,7 @@ function UnderTheHood({ data }: { data: Data }) {
         </ul>
         <div>
           <p className="font-medium">Recorded states</p>
-          <ol className="mt-2 grid gap-1.5">{timeline.slice(-8).map((step, index) => <li key={index} className="flex items-center gap-2"><span aria-hidden="true" className="size-2 rounded-full" style={{ background: step.state === 'Launch' ? 'var(--foreground)' : stateColor[step.state] }} />{step.state}<span className="text-muted-foreground num">{dateTime(step.at)} UTC</span></li>)}</ol>
+          <ol className="mt-2 grid gap-1.5">{timeline.map((step, index) => <li key={index} className="flex items-center gap-2"><span aria-hidden="true" className="size-2 rounded-full" style={{ background: step.state === 'Launch' ? 'var(--foreground)' : stateColor[step.state] }} />{step.state}<span className="text-muted-foreground num">{dateTime(step.at)} UTC</span></li>)}</ol>
           <p className="mt-4 text-muted-foreground">24h volume {usd(token.metrics.volume.h24)}, reserve {usd(token.metrics.reserveUsd)}. <Link to="/method" className="text-primary hover:underline">Read the method</Link></p>
         </div>
       </div>

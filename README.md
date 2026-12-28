@@ -68,6 +68,8 @@ pnpm dev
 
 Open `http://localhost:5173`. Add a CoinGecko Analyst key as `COINGECKO_API` in `.env` for the full data. Without a key the app uses the slower public GeckoTerminal API, and Wallet Exposure is unavailable. The first snapshot takes a few minutes, and cases need a second one about six hours later.
 
+There is no database: snapshots are compressed JSON files in `data/store`, and a deployment carries them with it ([Storage](docs/ARCHITECTURE.md#storage)).
+
 `pnpm test` and `pnpm typecheck` check the code.
 
 ## How CoinGecko API is used

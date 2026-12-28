@@ -1,18 +1,16 @@
 import { methodology as m } from '../../shared/methodology.ts';
-import type { CasesView, TokenRow, Verdict } from '../../shared/types.ts';
+import type { CasesView, Verdict } from '../../shared/types.ts';
 import { latestControls } from '../controls.ts';
 import { baselineReturns, exitCase, exitStudy, sharpestCases, verdictOf } from '../lifecycle/exit-cost.ts';
 import { saleEstimate } from '../../shared/exit-cost.ts';
-import { flowsOf, flowWindowOk } from '../lifecycle/liquidity.ts';
-import { latestSnapshot, meta, previousLiquiditySnapshot, rowsOf, snapshotHistory, snapshotNear, type SnapshotRef } from '../store.ts';
+import { flowsOf } from '../lifecycle/liquidity.ts';
+import { latestSnapshot, meta, pairOf, previousLiquiditySnapshot, rowsOf, type SnapshotRef } from '../store.ts';
 
 /** Rows of a snapshot with their Liquidity Flow against the reading about `liquidityFlow.hours` earlier. */
 export async function rowsWithFlow(snapshot: SnapshotRef) {
-  const { hours, toleranceHours } = m.liquidityFlow;
-  const [rows, then] = await Promise.all([rowsOf(snapshot.id, snapshot.asOf),
-    snapshotNear(new Date(snapshot.asOf.getTime() - hours * 3600000), snapshot.asOf, (hours - toleranceHours) * 3600000)]);
-  const before = then && flowWindowOk(snapshot.asOf, then.asOf) ? { asOf: then.asOf, rows: await rowsOf(then.id) } : null;
-  return { rows: rows as TokenRow[], flows: flowsOf(rows, before, snapshot.asOf), paired: !!before };
+  const [rows, then] = await Promise.all([rowsOf(snapshot.id), pairOf(snapshot.asOf)]);
+  const before = then && { asOf: then.asOf, rows: await rowsOf(then.id) };
+  return { rows, flows: flowsOf(rows, before, snapshot.asOf), paired: !!before };
 }
 
 /** Explore Cases: the study on the newest snapshot, and the sharpest cases of the newest one that can be compared. */
@@ -33,8 +31,7 @@ export async function casesView(): Promise<CasesView> {
   // After a gap in collection the newest snapshot has nothing to compare with: read the last one that does, dated.
   let read = { snapshot, ...newest };
   if (!newest.paired) {
-    const id = await previousLiquiditySnapshot(snapshot.asOf);
-    const [earlier] = id === undefined ? [] : await snapshotHistory(id);
+    const earlier = await previousLiquiditySnapshot(snapshot.asOf);
     if (earlier) read = { snapshot: earlier, ...await rowsWithFlow(earlier) };
   }
   const at = { asOf: read.snapshot.asOf.toISOString(), snapshotId: read.snapshot.id };

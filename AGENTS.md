@@ -15,7 +15,7 @@
 
 Node.js 24 and pnpm 11.25.0. `pnpm install --frozen-lockfile`, then `pnpm dev`. Before finishing, run `pnpm typecheck`, `pnpm test` and `pnpm build`, and look at the changed screen at 390 and 1440 px. Keep credentials in `.env`. Keep `data/` out of Git.
 
-**Local database.** `data/pglite` allows one process. Never open it from a script while the server runs, and never delete the lock of a live process. Stop the server, copy the directory and pass `PGLITE_DIR=<copy>`.
+**Snapshot store.** `data/store` holds compressed JSON files, described in [Architecture](docs/ARCHITECTURE.md#storage). Any process may read it, one writes at a time. Never edit its files by hand and never delete the lock of a live process. To try a change on real data, copy the directory and pass `STORE_DIR=<copy>`.
 
 ## Documents
 

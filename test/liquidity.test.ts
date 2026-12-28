@@ -14,9 +14,8 @@ import { flowLevel, flowWindowOk, liquidityFlow, splitChange } from '../server/l
 const asOf = new Date('2026-12-15T12:00:00Z');
 const then = new Date(asOf.getTime() - m.liquidityFlow.hours * 3600000);
 const metrics = (reserveUsd: number | null, priceUsd: number | null = 1, patch: Partial<Metrics> = {}): Metrics => ({
-  priceUsd, pricePath: [], priceChange24h: 0, marketCapUsd: 1e6, fdvUsd: 1e6, reserveUsd,
-  volume: { m5: 0, h1: 0, h6: 0, h24: 0 }, trades: { h1: 0, h6: 0, h24: 100 }, buys24h: 50, sells24h: 50,
-  wallets: { h1: 0, h6: 0, h24: 40 }, buyers24h: 25, sellers24h: 20, ...patch,
+  priceUsd, reserveUsd,
+  volume: { h6: 0, h24: 0 }, trades: { h24: 100 }, wallets: { h6: 0, h24: 40 }, buyers24h: 25, sellers24h: 20, ...patch,
 });
 const reading = (reserve: number | null, price: number | null = 1, dex = 'pumpswap', pool = 'P1') => ({ pool, dex, metrics: metrics(reserve, price) });
 const read = (now: ReturnType<typeof reading>, before: ReturnType<typeof reading> | null) =>

@@ -14,7 +14,6 @@ import { coverIcon } from '../icons.ts';
 /** PNG cards and X drafts of a token case. See docs/ARCHITECTURE.md#text-and-cards. */
 
 type Node = { type: string; props: Record<string, unknown> };
-type RenderedCard = { headline: string; dek: string | null; state: string; post: string[]; png: string };
 const h = (type: string, style: Record<string, unknown>, ...children: (Node | string | null)[]): Node =>
   ({ type, props: { style: { display: 'flex', ...style }, children: children.filter((child) => child != null) } });
 
@@ -189,8 +188,8 @@ async function render(read: ExitCase, model: CardModel): Promise<Buffer> {
   }
 }
 
-export async function caseShare(view: TokenCase, topic: ShareTopic): Promise<RenderedCard | null> {
+/** The share card of a case as a PNG. Null when the case has no such evidence. */
+export async function cardPng(view: TokenCase, topic: ShareTopic): Promise<Buffer | null> {
   const model = shareModel(view, topic);
-  if (!model) return null;
-  return { headline: model.headline, dek: model.dek, state: view.exitCase.verdict, post: model.post, png: (await render(view.exitCase, model)).toString('base64') };
+  return model && render(view.exitCase, model);
 }

@@ -8,7 +8,7 @@ One Hono server collects Solana pools from CoinGecko, stores them as snapshots a
 flowchart LR
   CG[CoinGecko API] --> C[server/coingecko.ts<br/>key, pacing, cache]
   C --> S[Snapshot<br/>pools, state, reason]
-  S --> DB[(Postgres)]
+  S --> DB[(JSON files<br/>data/store)]
   DB --> E[Explore Cases<br/>and Landing]
   DB --> T[Token Case]
   DB --> W[Wallet Exposure]
@@ -17,7 +17,7 @@ flowchart LR
 ```
 
 1. **Collect.** Read trending and new pools, pick each token's main pool and read known pools again.
-2. **Classify.** Give each token a state and its reason. A snapshot is written in one transaction.
+2. **Classify.** Give each token a state and its reason. A snapshot is written whole or not at all.
 3. **Price.** Pure functions turn a reserve into the dollars that come back, the rank and the verdict.
 4. **Explain.** A Token Case adds trades, holders and liquidity events on request. What does not arrive within 4.5 seconds is shown as unavailable.
 
@@ -26,9 +26,10 @@ Decisions that shape it:
 - **One door to CoinGecko.** The key, the pacing and the cache live in one file, and the browser talks to `/api` only.
 - **Rules are pure functions.** The same code runs in the app, in the frozen cases and in the tests, without a network.
 - **Parameters live in one file.** Every cutoff is in [methodology.ts](../shared/methodology.ts) with its meaning. The version is raised when results move.
+- **No database.** Snapshots are compressed JSON files that ship with a deployment, so a hosted read needs no connection and no second service.
 - **Text comes from templates.** No language model writes a finding. A sentence with a missing value or an untraced number is dropped.
 
-**Stack.** Node.js 24, TypeScript, Hono, Drizzle with Postgres (Neon, or embedded PGlite), React, Vite, Tailwind, Recharts, Satori for PNG cards, Vercel. Remotion animates the landing page and loads after it; it is free for individuals and organizations of up to three people, and a larger one needs a [license](https://www.remotion.dev/docs/license).
+**Stack.** Node.js 24, TypeScript, Hono, React, Vite, Tailwind, Recharts, Satori for PNG cards, Vercel. Remotion animates the landing page and loads after it; it is free for individuals and organizations of up to three people, and a larger one needs a [license](https://www.remotion.dev/docs/license).
 
 ## File map
 
@@ -39,16 +40,15 @@ Every source file, what it does and the test that reads it. `pnpm test` fails wh
 | File | What it does | Test |
 | --- | --- | --- |
 | [coingecko.ts](../server/coingecko.ts) | The only CoinGecko client: key, pacing, retry, cache | [coingecko-scope](../test/coingecko-scope.test.ts) |
-| [snapshot.ts](../server/snapshot.ts) | Collects and stores a snapshot | |
+| [snapshot.ts](../server/snapshot.ts) | Collects and stores a snapshot | [store](../test/store.test.ts) |
 | [pools.ts](../server/universe/pools.ts) | Reads pool fields and picks the main pool | [pools](../test/pools.test.ts), [coingecko-evidence](../test/coingecko-evidence.test.ts) |
 | [golden-read.ts](../server/golden-read.ts) | Reads trades and holders for the Golden state | |
 | [tracked.ts](../server/tracked.ts) | Tokens of the frozen cases, read again in every snapshot | |
 | [local-snapshot-config.ts](../server/local-snapshot-config.ts) | Interval of the local collector | |
-| [store.ts](../server/store.ts) | Queries over snapshots and tokens | [liquidity-fallback](../test/liquidity-fallback.test.ts) |
-| [client.ts](../server/db/client.ts) | Database connection, migrations and the PGlite lock | [db-startup](../test/db-startup.test.ts), [db-lock](../test/db-lock.test.ts) |
-| [schema.ts](../server/db/schema.ts) | Tables | |
-| [history.ts](../server/db/history.ts) | Removes old history | [history-retention](../test/history-retention.test.ts) |
-| [signal-storage.ts](../server/db/signal-storage.ts) | Compact form of stored signals | [signal-storage](../test/signal-storage.test.ts) |
+| [store.ts](../server/store.ts) | The questions screens ask of the stored snapshots | [store](../test/store.test.ts) |
+| [store.ts](../server/storage/store.ts) | Reads the [store](#storage), and one write at a time | [store](../test/store.test.ts) |
+| [format.ts](../server/storage/format.ts) | What each file holds, as columns, and which snapshots stay | [store](../test/store.test.ts) |
+| [files.ts](../server/storage/files.ts) | Compressed files, checksums and the lock | [store](../test/store.test.ts) |
 
 ### Rules
 
@@ -137,12 +137,12 @@ Every source file, what it does and the test that reads it. `pnpm test` fails wh
 | [controls.ts](../scripts/controls.ts) | `pnpm validate:controls`: score the established tokens | |
 | [invariants.ts](../scripts/invariants.ts) | The [state rules](#states-under-the-verdict) written a second time, to check the first | [invariants](../test/invariants.test.ts) |
 | [check-formats.ts](../scripts/check-formats.ts), [link-check.ts](../scripts/link-check.ts) | Compare page, card and post; open every external link | |
-| [usage.ts](../scripts/usage.ts), [cache-audit.ts](../scripts/cache-audit.ts), [storage-audit.ts](../scripts/storage-audit.ts) | CoinGecko credits, response sizes, database size | |
+| [usage.ts](../scripts/usage.ts), [cache-audit.ts](../scripts/cache-audit.ts), [storage-audit.ts](../scripts/storage-audit.ts) | CoinGecko credits, response sizes, a check of every stored file | |
+| [store-branch.ts](../scripts/store-branch.ts) | `pnpm store:pull` and `store:push`: the store on the `snapshots` branch | |
 | [audit-mobile.mjs](../scripts/audit-mobile.mjs) | Screens at phone and desktop sizes | |
 | [coingecko-mcp.mjs](../scripts/coingecko-mcp.mjs) | Starts the CoinGecko MCP server for a coding agent on Windows | |
 | [validation/](../validation) | Frozen cases, control recordings and results | |
-| [drizzle/](../drizzle) | SQL migrations | |
-| [snapshot.yml](../.github/workflows/snapshot.yml) | Hourly collection for the hosted app | |
+| [snapshot.yml](../.github/workflows/snapshot.yml) | Hourly: collect, check, deploy | |
 | [docs.test.ts](../test/docs.test.ts), [post.ts](../test/post.ts) | Check of these documents; helper for post length | |
 
 ## The rules
@@ -230,14 +230,13 @@ Wording lives in [templates.ts](../server/copy/templates.ts). A sentence is drop
 | Endpoint | Answer |
 | --- | --- |
 | `GET /api/cases` | Study, verdict counts, ready cases and established tokens |
-| `GET /api/tokens` | Tokens of the newest snapshot, for search |
+| `GET /api/tokens` | Tokens of the newest snapshot, for search, as columns |
 | `GET /api/tokens/{mint}` | One case. `snapshot` opens a stored reading |
-| `GET /api/tokens/{mint}/share` | PNG and X draft. `topic` is `exit`, `liquidity` or `wallets` |
+| `GET /api/tokens/{mint}/share` | X draft of a card. `topic` is `exit`, `liquidity` or `wallets` |
 | `GET /api/tokens/{mint}/icon` | Token image |
-| `GET /api/share/token/{mint}`, `…/card.png` | Share page and its image |
+| `GET /api/share/token/{mint}`, `…/card.png` | Share page and the PNG card |
 | `POST /api/wallet` | Wallet Exposure. Body `{"address": "…"}`; the address is not returned |
 | `POST /api/snapshots/refresh` | Collection, local only |
-| `GET /api/cron/snapshot` | Collection, needs `CRON_SECRET` |
 
 ## CoinGecko API and caching
 
@@ -253,7 +252,28 @@ With an Analyst key, up to four requests run at once, 150 ms apart. Without one,
 | Holders | 60 min |
 | Token details | 6 h |
 
-**Collection.** Locally every `SNAPSHOT_INTERVAL_MINUTES`, 15 by default, 0 to stop. Hosted, GitHub Actions calls the cron route each hour with a second slot for a missed run, once the repository variable `SNAPSHOTS` is `on`. Vercel's daily cron is the fallback.
+**Collection.** Locally every `SNAPSHOT_INTERVAL_MINUTES`, 15 by default, 0 to stop. A Vercel function cannot write files, so a hosted app gets snapshots by deployment: once the repository variable `SNAPSHOTS` is `on`, GitHub Actions pulls the store, collects, checks it and deploys it every hour. By hand it is `pnpm snapshot` and `vercel deploy --prod`.
+
+## Answers and caching
+
+Sizes are of the snapshot of 2026-12-27 with 1,341 tokens, after Brotli. `pnpm cache:audit` measures them again.
+
+| Answer | Size | Vercel CDN | Browser |
+| --- | --- | --- | --- |
+| Cases | 3 KB | 1 day | 2 min, then ETag |
+| Search list | 60 KB | 1 day | 2 min, then ETag |
+| A live case | up to 10 KB | 5 min, up to 10 more while it refreshes | ETag |
+| A past case with all its trades | up to 10 KB | 1 day | ETag |
+| PNG card of a named snapshot | about 70 KB | 1 day | 1 day |
+| Token image | | 7 days, a monogram 1 hour | 1 day, a monogram 1 hour |
+| Wallet, errors | | Never | Never |
+
+- **A deployment empties the CDN cache,** and only a deployment brings new snapshots, so a long time there never shows an old one.
+- **Only what a screen reads is sent.** The search list opens on a keystroke and holds six columns; everything about one token waits for its case.
+- **Eight significant digits.** A $1,000 sale stays exact to a thousandth of a cent.
+- **`null` stays.** It means unavailable, and removing it saves nothing after Brotli.
+- **No images in JSON.** A card is a PNG on its own URL, the one that X shows too.
+- **On Vercel the function sends plain JSON,** so the CDN can pick Brotli. The local server sends gzip.
 
 ## Security and privacy
 
@@ -267,19 +287,26 @@ Each row is checked in [security.test.ts](../test/security.test.ts).
 | Token creators run nothing here | Images come from known hosts, are checked by their first bytes, and are never SVG |
 | Pages resist injection | Scripts, styles, fonts and requests from the app only |
 
-Limits and caches are per process, so several hosted instances each keep their own.
+Limits and caches in memory are per process, so several hosted instances each keep their own.
 
 ## Storage
 
-| Table | Holds |
-| --- | --- |
-| `tokens` | Mint, main pool, name, image and other details |
-| `snapshots` | Time, access mode, errors and the rule version |
-| `token_states` | State, reason, signals and metrics of a token in a snapshot |
-| `transitions` | State changes |
-| `reports`, `event_evidence` | Kept from Token Pulse, no longer written |
+`data/store`, or the folder in `STORE_DIR`. The whole history of 2026-12-28, 104,592 tokens and 492,317 readings, takes 27 MB.
 
-History is kept for 35 days, and on a hosted database up to 350,000 token states. `HOSTED_DAILY_HISTORY=1` thins days older than 72 hours to one snapshot. PGlite allows one process, so [client.ts](../server/db/client.ts) locks its directory. Scripts work on a copy through `PGLITE_DIR`.
+| File | Holds |
+| --- | --- |
+| `manifest.json` | Format, version, the time of every snapshot, and the name, size and SHA-256 of every other file |
+| `snapshots/{time}-{id}-{hash}.json.br` | One snapshot in full: each token with its state, reason, signals and metrics |
+| `tokens/{shard}-{hash}.json.br` | 1 of 64 shards by mint: name, image, and each token's state, reserve, price and pool at every snapshot |
+
+- **Columns.** A file lists values field by field, not token by token. A name is written once and like values lie together, so Brotli packs them a third smaller than rows under gzip.
+- **Atomic.** A file's name holds its hash, so a file never changes. A write adds new files, replaces the manifest last and then removes files no longer named. A reader sees the store before the write or after it.
+- **One writer.** `data/store.lock` holds the PID of the process that writes. Reading needs no lock. A hosted deployment never writes.
+- **Reads stay small.** The shared screens open the manifest and up to four snapshots. A case opens one shard more.
+
+**Retention.** Every reading stays for 35 days. In full stay the newest 72 snapshots, then one per six hours for 14 days, then one a day. A link to a snapshot that is no longer kept in full says so. The numbers are `history` in [methodology.ts](../shared/methodology.ts).
+
+`pnpm storage:audit` reads every file and fails on damage, an unknown file, or a store too large to deploy.
 
 ## What is checked
 

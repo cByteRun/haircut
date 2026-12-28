@@ -1,40 +1,43 @@
-// Read-only measurements. For PGlite, set PGLITE_DIR to a copy made while the owner was stopped.
-import { sql } from 'drizzle-orm';
-import { PGlite } from '@electric-sql/pglite';
-import { drizzle as embedded } from 'drizzle-orm/pglite';
-import { drizzle as hosted } from 'drizzle-orm/node-postgres';
-import pg from 'pg';
-import { lockDirectory } from '../server/db/client.ts';
-import { dailyHistoryCandidates } from '../server/db/history.ts';
+/**
+ * pnpm storage:audit — read every file of the store in STORE_DIR and check it: the checksum of each file, readings in
+ * time order that point at known snapshots, and no file the manifest does not name. Exit code 1 on any problem.
+ */
+import { readdir, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { checksum, storeDir } from '../server/storage/files.ts';
+import { manifestFiles, shardOf } from '../server/storage/format.ts';
+import { Draft, readManifest, snapshotRows } from '../server/storage/store.ts';
 
-const url = process.env.DATABASE_URL?.trim();
-const directory = process.env.PGLITE_DIR?.trim();
-if (!url && !directory) throw new Error('Set DATABASE_URL or PGLITE_DIR to a stopped database copy.');
-const release = !url && directory ? lockDirectory(directory) : undefined;
-const pool = url ? new pg.Pool({ connectionString: url, max: 1,
-  ssl: url.includes('localhost') ? undefined : { rejectUnauthorized: true } }) : undefined;
-const local = !pool && directory ? new PGlite(directory) : undefined;
-const database = pool ? hosted(pool) : embedded(local!);
-
-try {
-  const { rows: sizes } = await database.execute(sql`
-    select relname, pg_total_relation_size(oid)::float8 as bytes
-    from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' order by bytes desc`);
-  const { rows: coverage } = await database.execute(sql`
-    with candidates as (${dailyHistoryCandidates})
-    select count(*)::int as states, count(distinct snapshot_id)::int as snapshots,
-      count(*) filter (where c.id is not null)::int as daily_rows_to_drop,
-      count(distinct c.id)::int as daily_snapshots_to_drop,
-      min(as_of) as oldest, max(as_of) as newest
-    from token_states left join candidates c on c.id = token_states.snapshot_id`);
-  const { rows: metadata } = await database.execute(sql`
-    select count(*)::int as tokens, sum(pg_column_size(info))::float8 as info_bytes,
-      coalesce(sum(pg_column_size(info) - pg_column_size(info - 'twitter' - 'launchpadDetails'))
-        filter (where info ?| array['twitter', 'launchpadDetails']), 0)::float8 as removable_info_bytes
-    from tokens`);
-  console.log(JSON.stringify({ sizes, coverage: coverage[0], metadata: metadata[0] }, null, 2));
-} finally {
-  await pool?.end();
-  await local?.close();
-  release?.();
+/** A deployment from the CLI may hold 100 MB of source files on Vercel Hobby; the code takes the rest. */
+const storeLimit = 90 * 1024 * 1024;
+const manifest = await readManifest();
+const files = manifestFiles(manifest);
+const problems: string[] = [];
+for (const { file, sha256 } of files) {
+  if (checksum(await readFile(join(storeDir(), file)).catch(() => Buffer.alloc(0))) !== sha256) problems.push(`${file}: missing or damaged`);
 }
+const named = new Set(files.map(({ file }) => file));
+for (const folder of ['snapshots', 'tokens']) {
+  for (const name of await readdir(join(storeDir(), folder)).catch(() => [])) if (!named.has(`${folder}/${name}`)) problems.push(`${folder}/${name}: not in the manifest`);
+}
+let readings = 0;
+const tokens = problems.length ? new Map() : await new Draft(manifest).tokens();
+if (!problems.length) {
+  const known = new Set(manifest.times.map(([id]) => id));
+  for (const token of tokens.values()) {
+    const { id, ...lists } = token.readings;
+    readings += id.length;
+    if (!id.length || Object.values(lists).some((list) => (list as unknown[]).length !== id.length)) problems.push(`${token.mint}: readings of unequal length`);
+    if (id.some((value: number, index: number) => !known.has(value) || value <= (id[index - 1] ?? 0))) problems.push(`${token.mint}: readings out of order or of an unknown snapshot`);
+    if (!manifest.tokens[shardOf(token.mint)]) problems.push(`${token.mint}: in the wrong shard`);
+  }
+  for (const { id, tokens: count } of manifest.snapshots) if ((await snapshotRows(id)).length !== count) problems.push(`snapshot ${id}: not ${count} rows`);
+}
+const bytes = files.reduce((sum, file) => sum + file.bytes, 0);
+if (bytes > storeLimit) problems.push(`${bytes} bytes, over the limit of ${storeLimit} for a deployment`);
+console.log(JSON.stringify({
+  format: manifest.format, version: manifest.version, taken: manifest.taken, newest: manifest.snapshots.at(-1)?.asOf ?? null, oldest: manifest.times[0] ? new Date(manifest.times[0][1]).toISOString() : null,
+  wholeSnapshots: manifest.snapshots.length, tokens: tokens.size, readings, files: files.length, bytes,
+  snapshotBytes: manifest.snapshots.reduce((sum, file) => sum + file.bytes, 0), problems: problems.slice(0, 20),
+}, null, 2));
+process.exit(problems.length ? 1 : 0);

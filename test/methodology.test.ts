@@ -19,9 +19,9 @@ const created = (hours: number) => new Date(now - hours * 3600000).toISOString()
 
 /** A healthy synthetic pool: no signal fires, Alive. */
 const base = (patch: Partial<Metrics> = {}): Metrics => ({
-  priceUsd: 0.01, pricePath: [], priceChange24h: 0, marketCapUsd: 1e6, fdvUsd: 1e6, reserveUsd: 50000,
-  volume: { m5: 100, h1: 2000, h6: 12000, h24: 48000 }, trades: { h1: 40, h6: 240, h24: 960 },
-  buys24h: 500, sells24h: 460, wallets: { h1: 30, h6: 150, h24: 400 }, buyers24h: 260, sellers24h: 220,
+  priceUsd: 0.01, reserveUsd: 50000,
+  volume: { h6: 12000, h24: 48000 }, trades: { h24: 960 },
+  wallets: { h6: 150, h24: 400 }, buyers24h: 260, sellers24h: 220,
   ...patch,
 });
 const hit = (metrics: Metrics, key: string, age = 48) => zombieSignals(metrics, undefined, age).find((signal) => signal.key === key)!;
@@ -34,8 +34,8 @@ describe('Zombie Detector cutoffs', () => {
   });
 
   it('repetition fires at signals.repetition trades per wallet, not below', () => {
-    const at = base({ trades: { h1: 1, h6: 1, h24: 400 * m.signals.repetition }, wallets: { h1: 1, h6: 150, h24: 400 } });
-    const below = base({ trades: { h1: 1, h6: 1, h24: 400 * m.signals.repetition - 1 }, wallets: { h1: 1, h6: 150, h24: 400 } });
+    const at = base({ trades: { h24: 400 * m.signals.repetition }, wallets: { h6: 150, h24: 400 } });
+    const below = base({ trades: { h24: 400 * m.signals.repetition - 1 }, wallets: { h6: 150, h24: 400 } });
     expect(hit(at, 'repetition').hit).toBe(true);
     expect(hit(below, 'repetition').hit).toBe(false);
   });
@@ -47,17 +47,17 @@ describe('Zombie Detector cutoffs', () => {
   });
 
   it('turnover fires at signals.turnover times the reserve, not below', () => {
-    expect(hit(base({ volume: { m5: 0, h1: 0, h6: 12000, h24: 50000 * m.signals.turnover } }), 'turnover').hit).toBe(true);
-    expect(hit(base({ volume: { m5: 0, h1: 0, h6: 12000, h24: 50000 * m.signals.turnover - 1 } }), 'turnover').hit).toBe(false);
+    expect(hit(base({ volume: { h6: 12000, h24: 50000 * m.signals.turnover } }), 'turnover').hit).toBe(true);
+    expect(hit(base({ volume: { h6: 12000, h24: 50000 * m.signals.turnover - 1 } }), 'turnover').hit).toBe(false);
   });
 
   it('no new participants needs the share, the recent volume, enough wallets and a full day of pool age', () => {
-    const quiet = { wallets: { h1: 10, h6: 400 * m.signals.noExpansion, h24: 400 }, volume: { m5: 0, h1: 0, h6: 48000 * m.expansionVolume, h24: 48000 } };
+    const quiet = { wallets: { h6: 400 * m.signals.noExpansion, h24: 400 }, volume: { h6: 48000 * m.expansionVolume, h24: 48000 } };
     expect(hit(base(quiet), 'noExpansion').hit).toBe(true);
-    expect(hit(base({ ...quiet, wallets: { h1: 10, h6: 400 * m.signals.noExpansion - 1, h24: 400 } }), 'noExpansion').hit).toBe(false);
-    expect(hit(base({ ...quiet, volume: { m5: 0, h1: 0, h6: 48000 * m.expansionVolume - 1, h24: 48000 } }), 'noExpansion').hit).toBe(false);
+    expect(hit(base({ ...quiet, wallets: { h6: 400 * m.signals.noExpansion - 1, h24: 400 } }), 'noExpansion').hit).toBe(false);
+    expect(hit(base({ ...quiet, volume: { h6: 48000 * m.expansionVolume - 1, h24: 48000 } }), 'noExpansion').hit).toBe(false);
     expect(hit(base(quiet), 'noExpansion', m.expansionAgeHours - 0.1).hit).toBe(false);
-    expect(hit(base({ ...quiet, wallets: { h1: 1, h6: m.expansionWallets - 1, h24: m.expansionWallets - 1 } }), 'noExpansion').hit).toBe(false);
+    expect(hit(base({ ...quiet, wallets: { h6: m.expansionWallets - 1, h24: m.expansionWallets - 1 } }), 'noExpansion').hit).toBe(false);
   });
 
   it('concentration needs a trade sample and fires at signals.concentration of its USD', () => {
@@ -73,7 +73,7 @@ describe('Zombie Detector cutoffs', () => {
   });
 
   it('never fires a signal on a missing input and says what is missing instead', () => {
-    const empty = base({ reserveUsd: null, buyers24h: null, sellers24h: null, trades: { h1: null, h6: null, h24: null }, wallets: { h1: null, h6: null, h24: null } });
+    const empty = base({ reserveUsd: null, buyers24h: null, sellers24h: null, trades: { h24: null }, wallets: { h6: null, h24: null } });
     for (const signal of zombieSignals(empty, undefined, 48)) {
       expect(signal.hit, signal.key).toBe(false);
       expect(signal.value, signal.key).toBeNull();
@@ -83,15 +83,15 @@ describe('Zombie Detector cutoffs', () => {
 });
 
 describe('state rules in documented order', () => {
-  const zombie = base({ volume: { m5: 0, h1: 0, h6: 12000, h24: 50000 * m.signals.turnover }, trades: { h1: 1, h6: 1, h24: 400 * m.signals.repetition }, buyers24h: 400, sellers24h: 400 });
+  const zombie = base({ volume: { h6: 12000, h24: 50000 * m.signals.turnover }, trades: { h24: 400 * m.signals.repetition }, buyers24h: 400, sellers24h: 400 });
 
   it('Unknown without reserve or trade count', () => {
     expect(classify(base({ reserveUsd: null }), null, created(48), now).code).toBe('STATE_UNKNOWN_NO_DATA');
-    expect(classify(base({ trades: { h1: null, h6: null, h24: null } }), null, created(48), now).code).toBe('STATE_UNKNOWN_NO_DATA');
+    expect(classify(base({ trades: { h24: null } }), null, created(48), now).code).toBe('STATE_UNKNOWN_NO_DATA');
   });
 
   it('Dormant at zero trades comes before the reserve floor', () => {
-    expect(classify(base({ trades: { h1: 0, h6: 0, h24: 0 }, reserveUsd: 10 }), null, created(48), now).code).toBe('STATE_DORMANT');
+    expect(classify(base({ trades: { h24: 0 }, reserveUsd: 10 }), null, created(48), now).code).toBe('STATE_DORMANT');
   });
 
   it('the reserve floor comes before the trade floor and before Zombie', () => {
@@ -100,8 +100,8 @@ describe('state rules in documented order', () => {
   });
 
   it('the trade floor applies at minTrades24h', () => {
-    expect(classify(base({ trades: { h1: 1, h6: 1, h24: m.minTrades24h - 1 } }), null, created(48), now).code).toBe('STATE_UNKNOWN_FEW_TRADES');
-    expect(classify(base({ trades: { h1: 1, h6: 5, h24: m.minTrades24h } }), null, created(48), now).code).not.toBe('STATE_UNKNOWN_FEW_TRADES');
+    expect(classify(base({ trades: { h24: m.minTrades24h - 1 } }), null, created(48), now).code).toBe('STATE_UNKNOWN_FEW_TRADES');
+    expect(classify(base({ trades: { h24: m.minTrades24h } }), null, created(48), now).code).not.toBe('STATE_UNKNOWN_FEW_TRADES');
   });
 
   it('Zombie at zombieScore signals, and the score is the count of fired signals', () => {
@@ -118,7 +118,7 @@ describe('state rules in documented order', () => {
 
   it('Reviving needs revivalRate, revivalWallets and a pool older than revivalAgeHours', () => {
     // 6h rate 3× the earlier 18h rate, half the wallets recent.
-    const lively = base({ volume: { m5: 0, h1: 0, h6: 18000, h24: 36000 }, wallets: { h1: 10, h6: 200, h24: 400 } });
+    const lively = base({ volume: { h6: 18000, h24: 36000 }, wallets: { h6: 200, h24: 400 } });
     const { rateRatio, walletShare } = rates(lively);
     expect(rateRatio!).toBeGreaterThanOrEqual(m.revivalRate);
     expect(walletShare!).toBeGreaterThanOrEqual(m.revivalWallets);
@@ -133,13 +133,13 @@ describe('state rules in documented order', () => {
   });
 
   it('volume decay sits at declineRate and holds at declineHoldRate', () => {
-    expect(volumeDecay(base({ volume: { m5: 0, h1: 0, h6: 48000 / 4 * m.declineRate, h24: 48000 } }))).toBe(true);
-    expect(volumeDecay(base({ volume: { m5: 0, h1: 0, h6: 48000 / 4 * m.declineRate + 1, h24: 48000 } }))).toBe(false);
-    expect(volumeDecay(base({ volume: { m5: 0, h1: 0, h6: 48000 / 4 * m.declineHoldRate, h24: 48000 } }), m.declineHoldRate)).toBe(true);
+    expect(volumeDecay(base({ volume: { h6: 48000 / 4 * m.declineRate, h24: 48000 } }))).toBe(true);
+    expect(volumeDecay(base({ volume: { h6: 48000 / 4 * m.declineRate + 1, h24: 48000 } }))).toBe(false);
+    expect(volumeDecay(base({ volume: { h6: 48000 / 4 * m.declineHoldRate, h24: 48000 } }), m.declineHoldRate)).toBe(true);
   });
 
   it('a young pool does not decline on volume', () => {
-    const slow = base({ volume: { m5: 0, h1: 0, h6: 2000, h24: 48000 } });
+    const slow = base({ volume: { h6: 2000, h24: 48000 } });
     expect(classify(slow, { state: 'Declining', reserveUsd: 50000, metrics: slow }, created(m.declineAgeHours - 1), now).code).toBe('STATE_ALIVE');
   });
 });
@@ -174,7 +174,7 @@ describe('Exit Capacity', () => {
 });
 
 describe('text says what the numbers say', () => {
-  const zombie = base({ volume: { m5: 0, h1: 0, h6: 12000, h24: 812345 }, trades: { h1: 1, h6: 1, h24: 3171 }, buyers24h: 380, sellers24h: 370 });
+  const zombie = base({ volume: { h6: 12000, h24: 812345 }, trades: { h24: 3171 }, buyers24h: 380, sellers24h: 370 });
   const result = classify(zombie, null, created(48), now, 'mint|t');
 
   it('each fired signal prints its own value, formatted as everywhere else', () => {
@@ -215,9 +215,9 @@ describe('invariants over seeded random observations', () => {
     const volume24 = span(1, 5e7);
     const metrics = base({
       reserveUsd: maybe(span(10, 5e7)),
-      volume: { m5: 0, h1: 0, h6: maybe(Math.round(volume24 * next())), h24: maybe(volume24) },
-      trades: { h1: 0, h6: Math.round(trades24 * next()), h24: maybe(trades24) },
-      wallets: { h1: 0, h6: maybe(Math.round(wallets24 * next())), h24: maybe(wallets24) },
+      volume: { h6: maybe(Math.round(volume24 * next())), h24: maybe(volume24) },
+      trades: { h24: maybe(trades24) },
+      wallets: { h6: maybe(Math.round(wallets24 * next())), h24: maybe(wallets24) },
       buyers24h: maybe(Math.round(wallets24 * next())), sellers24h: maybe(Math.round(wallets24 * next())),
     });
     // A share of samples carries a hold read after a Golden setup, so the Golden branch is reached.
@@ -310,7 +310,7 @@ it('STATE-01 separates extreme absolute volume from reserve-relative turnover an
 });
 
 it('STATE-02 keeps a first slow window Alive and records decline when the same decay repeats', () => {
-  const slow = base({ volume: { m5: null, h1: null, h6: 100, h24: 2400 } });
+  const slow = base({ volume: { h6: 100, h24: 2400 } });
   const read = (metrics: Metrics) => classify(slow, { state: 'Alive', reserveUsd: slow.reserveUsd, metrics }, created(72), now);
   expect(read(base())).toMatchObject({ state: 'Alive', code: 'STATE_ALIVE' });
   expect(read(slow)).toMatchObject({ state: 'Declining', code: 'STATE_DECLINING_VOLUME' });

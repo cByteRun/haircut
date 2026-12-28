@@ -1,5 +1,5 @@
 import { methodology as m } from '../../shared/methodology.ts';
-import type { FlowLevel, LiquidityFlow, TokenRow } from '../../shared/types.ts';
+import type { FlowLevel, LiquidityFlow, Metrics, TokenRow } from '../../shared/types.ts';
 import { say, slot } from '../copy/render.ts';
 import { entryHolds } from './flow.ts';
 
@@ -11,6 +11,7 @@ import { entryHolds } from './flow.ts';
  */
 
 type Reading = Pick<TokenRow, 'pool' | 'dex' | 'metrics'> & Partial<Pick<TokenRow, 'mint'>>;
+type Before = Pick<TokenRow, 'pool' | 'dex'> & { metrics: Pick<Metrics, 'reserveUsd' | 'priceUsd' | 'pool'>; asOf: Date };
 
 const hour = 3600000;
 const window = (hours: number | null) => (hours == null ? null : `${Math.round(hours)}h`);
@@ -33,7 +34,7 @@ export function splitChange(dex: string, change: number | null, priceBefore: num
 }
 
 /** Liquidity Flow of one token: `now` against `before`, read at `beforeAt`, for a snapshot at `asOf`. */
-export function liquidityFlow(now: Reading, before: (Reading & { asOf: Date }) | null, asOf: Date, seed: string): LiquidityFlow {
+export function liquidityFlow(now: Reading, before: Before | null, asOf: Date, seed: string): LiquidityFlow {
   const { metrics } = now;
   // The pool a reading came from: stored with each observation from v0.11, else the token's current main pool.
   const samePool = before && (before.metrics.pool ?? before.pool) === (metrics.pool ?? now.pool);
