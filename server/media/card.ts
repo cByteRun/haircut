@@ -11,7 +11,7 @@ import { constants } from '../copy/narratives.ts';
 import { format as formatSlot, say, slot, type Slots } from '../copy/render.ts';
 import { coverIcon } from '../icons.ts';
 
-/** PNG cards and X drafts of a token case. See docs/ARCHITECTURE.md#text-and-cards. */
+/** PNG cards and X drafts of a token case. */
 
 type Node = { type: string; props: Record<string, unknown> };
 const h = (type: string, style: Record<string, unknown>, ...children: (Node | string | null)[]): Node =>

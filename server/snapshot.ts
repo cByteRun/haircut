@@ -8,6 +8,7 @@ import { poolAge, scoreOf, zombieSignals } from './detectors/zombie.ts';
 import { readGolden } from './golden-read.ts';
 import { trackedMints } from './tracked.ts';
 import { mainPool, normalizeList, type PoolObservation } from './universe/pools.ts';
+import { solPrice } from './universe/sol-price.ts';
 import type { State, StateCode } from '../shared/types.ts';
 
 const include = 'base_token,dex';
@@ -107,6 +108,10 @@ async function collect(usage: { requests: number }, draft: Draft) {
   read.forEach((list) => add(list));
   if (!seen.size) throw new Error(`Snapshot failed: ${errors.join('; ') || 'no pools returned'}`);
 
+  // One SOL price for the snapshot; a pool quoted in another token keeps none.
+  const solUsd = solPrice([...seen.values()].map(({ observation }) => observation));
+  for (const { observation: { metrics } } of seen.values()) metrics.solUsd = metrics.solUsd == null ? null : solUsd;
+
   const previous = new Map<string, { state: State; code: StateCode | null; metrics: PriorMetrics; reserveHigh: number | null }>();
   const windowStart = now.getTime() - m.reserveWindowHours * 3600000;
   const recent = new Set(draft.manifest.times.filter(([, at]) => at >= windowStart).map(([id]) => id));
@@ -160,7 +165,7 @@ async function collect(usage: { requests: number }, draft: Draft) {
       metrics: { ...o.metrics, pool: o.pool }, previousState: stateBefore(readings.state), ...result,
     });
   }
-  await draft.addSnapshot({ id, asOf, source: sourceMode(), methodology: m.version, requests: usage.requests, errors }, rows);
+  await draft.addSnapshot({ id, asOf, source: sourceMode(), methodology: m.version, requests: usage.requests, errors, solUsd }, rows);
   return { id, asOf, tokens: rows.length, transitions, requests: usage.requests, errors };
 }
 

@@ -106,15 +106,15 @@ describe('monthly budget', () => {
   const { everyMinutes, trendingPages, samplePages, analyst, demo } = m.collection;
   const snapshots = Math.ceil(31 * 24 * 60 / everyMinutes);
   const cost = (plan: typeof analyst | typeof demo) => trendingPages + plan.newPages + Math.ceil(plan.known / plan.batch);
-  /** Ceilings of Token Pulse, which shares the CoinGecko account. */
-  const pulse = { analyst: 41869, demo: 5960 };
+  /** Ceilings of another project on the same CoinGecko account. */
+  const other = { analyst: 41869, demo: 5960 };
 
-  it('fits both CoinGecko plans together with Token Pulse', () => {
+  it('fits both CoinGecko plans together with the other project', () => {
     expect(workflow).toContain(`-lt $(( ${everyMinutes} * 60 ))`);
     expect(demo.batch).toBeLessThanOrEqual(30);
-    expect(snapshots * cost(demo) + pulse.demo).toBeLessThan(10000);
+    expect(snapshots * cost(demo) + other.demo).toBeLessThan(10000);
     const dearest = 1 + samplePages + cost(analyst) + m.golden.candidates + m.golden.pagesTotal;
-    expect(limits.creditsForCollection).toBeGreaterThanOrEqual(snapshots * dearest + pulse.analyst);
+    expect(limits.creditsForCollection).toBeGreaterThanOrEqual(snapshots * dearest + other.analyst);
   });
 
   it('fits the free runner time of a private repository', () => {

@@ -6,7 +6,7 @@ import { holdersSeries } from './lifecycle/holders.ts';
 import type { PriorMetrics } from './lifecycle/classify.ts';
 
 /**
- * Reads for the Golden rule at a snapshot, docs/ARCHITECTURE.md#states-under-the-verdict. Analyst key only.
+ * Reads for the Golden rule at a snapshot, server/lifecycle/classify.ts. Analyst key only.
  * A token that was a Golden setup or Golden gets a hold read: the trades since its previous read. A candidate that passes
  * the checks needing no trades gets a setup read, at most once every `golden.setupEveryMinutes`: the holder series, one
  * request, and only when the holders grew enough every trade of the last `golden.flowHours`, up to `golden.pages` requests.

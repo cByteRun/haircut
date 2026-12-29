@@ -7,6 +7,7 @@ import { checksum, manifestPath, storeDir, StoreUnavailable } from '../server/st
 import { digits, keptSnapshots, manifestFiles, packShard, packSnapshot, unpackShard, unpackSnapshot, type StoredRow, type StoredToken } from '../server/storage/format.ts';
 import { readManifest, snapshotRows, storedToken, writeStore } from '../server/storage/store.ts';
 import { latestSnapshot, latestTokenSnapshot, pairOf, previousLiquiditySnapshot, tokenHistory } from '../server/store.ts';
+import { pastSolUsd, solMint } from '../server/universe/sol-price.ts';
 import { stateBefore, takeSnapshot } from '../server/snapshot.ts';
 
 /** The snapshot store on disk: nothing a screen reads is lost in a file, and a write is seen whole or not at all. */
@@ -20,10 +21,10 @@ vi.mock('../server/coingecko.ts', async (original) => ({
     if (!/trending_pools|pools\/multi/.test(path)) return { data: [] };
     return { data: [{
       attributes: {
-        address: 'P'.repeat(43), name: 'EX / SOL', reserve_in_usd: String(market.reserve), base_token_price_usd: '0.12345678912345', pool_created_at: '2026-12-01T00:00:00Z',
+        address: 'P'.repeat(43), name: 'EX / SOL', reserve_in_usd: String(market.reserve), base_token_price_usd: '0.12345678912345', quote_token_price_usd: '125.5', pool_created_at: '2026-12-01T00:00:00Z',
         volume_usd: { h6: '3000', h24: '12000' }, transactions: { h6: { unique_traders: 60 }, h24: { buys: 300, sells: 200, buyers: 150, sellers: 120, unique_traders: 240 } },
       },
-      relationships: { base_token: { data: { id: `solana_${'M'.repeat(43)}` } }, dex: { data: { id: 'pumpswap' } } },
+      relationships: { base_token: { data: { id: `solana_${'M'.repeat(43)}` } }, quote_token: { data: { id: `solana_${solMint}` } }, dex: { data: { id: 'pumpswap' } } },
     }], included: [{ id: `solana_${'M'.repeat(43)}`, attributes: { symbol: 'EX', name: 'EX', coingecko_coin_id: 'example', image_url: 'missing.png' } }] };
   },
 }));
@@ -35,7 +36,7 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); rmSync(root, { recursi
 
 const row = (patch: Partial<TokenRow> = {}): StoredRow => ({
   mint, pool: 'pool-a', symbol: 'EX', name: 'Example', image: null, dex: 'pumpswap', poolCreatedAt: null, trendingRank: null,
-  metrics: { priceUsd: 0.5, reserveUsd: 1000, volume: { h6: 1, h24: null }, trades: { h24: 0 }, wallets: { h6: null, h24: 3 }, buyers24h: 2, sellers24h: null, pool: 'pool-a' },
+  metrics: { priceUsd: 0.5, reserveUsd: 1000, solUsd: 125.5, volume: { h6: 1, h24: null }, trades: { h24: 0 }, wallets: { h6: null, h24: 3 }, buyers24h: 2, sellers24h: null, pool: 'pool-a' },
   state: 'Alive', previousState: null, score: 1, code: 'STATE_ALIVE', why: 'Reason as written then.',
   signals: [{ key: 'turnover', label: 'Past label', value: 2.77, threshold: 2, hit: true, evidence: 'Recorded evidence' }, { key: 'cycling', label: 'Another', value: null, threshold: 0.72, hit: false, evidence: 'Missing' }],
   ...patch,
@@ -50,7 +51,7 @@ const seed = (items: { at: Date; pool: string; reserveUsd: number }[]) => writeS
       last: { code: null, metrics: { volume: { h6: null, h24: null }, wallets: { h6: null, h24: null } } }, readings: { id: [], state: [], reserve: [], price: [], pool: [] } };
     tokens.set(mint, token);
     token.readings.id.push(id); token.readings.state.push('Alive'); token.readings.reserve.push(reserveUsd); token.readings.price.push(1); token.readings.pool.push(pool);
-    await draft.addSnapshot({ ...info(id, at.toISOString()), source: 'test' }, [row({ pool, metrics: { ...row().metrics, reserveUsd, pool } })]);
+    await draft.addSnapshot({ ...info(id, at.toISOString()), source: 'test', solUsd: 125.5 }, [row({ pool, metrics: { ...row().metrics, reserveUsd, pool } })]);
   }
 });
 const at = (hour: number) => new Date(Date.UTC(2026, 11, 15, hour));
@@ -60,6 +61,15 @@ describe('format', () => {
     const golden = { read: 'setup', readAt: 'x', from: 'a', to: 'b', trades: 1, complete: true, setupAt: 'x', flow1h: null, flow6h: null, entries: [], holders: null, holderChange: null } as const;
     const rows = [row(), row({ mint: 'other', trendingRank: 3, previousState: 'Zombie', metrics: { ...row().metrics, golden: { ...golden, entries: [] } } })];
     expect(unpackSnapshot(JSON.parse(JSON.stringify(packSnapshot(info(1, 'now'), rows))))).toEqual(rows);
+  });
+
+  it('reads the SOL price of an older snapshot by its hour, and none for an hour that is not known', () => {
+    const packed = JSON.parse(JSON.stringify(packSnapshot(info(1, '2026-12-18T12:10:00.000Z'), [row()])));
+    delete packed.numbers.sol;
+    const known = pastSolUsd(Date.UTC(2026, 11, 18, 12));
+    expect(known).toBeGreaterThan(0);
+    expect(unpackSnapshot(packed)[0].metrics.solUsd).toBe(known);
+    expect(unpackSnapshot({ ...packed, asOf: '2027-06-01T00:00:00.000Z' })[0].metrics.solUsd).toBeNull();
   });
 
   it('returns every reading of a token, also after its main pool changed', () => {

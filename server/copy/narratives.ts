@@ -14,6 +14,8 @@ export const constants: Slots = {
   wallet_min_reserve: slot.usd(m.wallet.minReserve),
   version: slot.text(m.version),
   probe_usd: slot.usd(m.positionProbeUsd),
+  fee: slot.pct(m.swapFee.ofPayout),
+  fee_sales: slot.count(m.swapFee.sales),
   sale_usd: slot.text(`$${m.exitCost.saleUsd.toLocaleString('en-US')}`),
   golden_reserve: slot.usd(m.golden.minReserve),
   flow_hours: slot.count(m.golden.flowHours),
@@ -56,7 +58,7 @@ export const strongestHits = (signals: Signal[]) => signals.filter((signal) => s
 /** A clean-flow edge for text: a change, or "buys only" when no one-way wallet sold. */
 const edgeSlot = (edge: number | null) => edge === Infinity ? slot.text('buys only') : slot.change(edge);
 
-/** Golden evidence of an observation as template slots, docs/ARCHITECTURE.md#states-under-the-verdict. Empty without a read. */
+/** Golden evidence of an observation as template slots, server/lifecycle/classify.ts. Empty without a read. */
 export function goldenSlots(metrics: Metrics): Slots {
   const g = metrics.golden;
   if (!g) return {};

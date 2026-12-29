@@ -4,14 +4,14 @@ import { say, slot } from '../copy/render.ts';
 import { entryHolds } from './flow.ts';
 
 /**
- * Liquidity Flow, docs/ARCHITECTURE.md#pool-change. Pure functions over two stored readings of the same main pool.
+ * Liquidity Flow. Pure functions over two stored readings of the same main pool.
  * The reserve of a pool is the USD on both sides; a rise means USD entered the pool, by buying into it or by a liquidity
  * provider adding to it, and a fall means it left. On a constant-product pool (x·y = k) the reserve moves with √price for
  * swaps alone, so the rest is a change of depth (k): liquidity added or removed. No state rule reads any of this.
  */
 
 type Reading = Pick<TokenRow, 'pool' | 'dex' | 'metrics'> & Partial<Pick<TokenRow, 'mint'>>;
-type Before = Pick<TokenRow, 'pool' | 'dex'> & { metrics: Pick<Metrics, 'reserveUsd' | 'priceUsd' | 'pool'>; asOf: Date };
+type Before = Pick<TokenRow, 'pool' | 'dex'> & { metrics: Pick<Metrics, 'reserveUsd' | 'solUsd' | 'priceUsd' | 'pool'>; asOf: Date };
 
 const hour = 3600000;
 const window = (hours: number | null) => (hours == null ? null : `${Math.round(hours)}h`);
@@ -59,7 +59,7 @@ export function liquidityFlow(now: Reading, before: Before | null, asOf: Date, s
     entries ? say('LIQ_ENTRIES', 'liquidity_flow', { held: slot.count(entries.held), of: slot.count(entries.of) }, seed) : null,
   ].filter((line): line is string => !!line);
   return {
-    level, from: samePool ? before.asOf.toISOString() : null, hours, reserveBefore, reserveNow, change,
+    level, from: samePool ? before.asOf.toISOString() : null, hours, reserveBefore, reserveNow, solBefore: samePool ? before.metrics.solUsd ?? null : null, change,
     price: split?.price ?? null, depth: split?.depth ?? null, lp,
     buyers: metrics.buyers24h, sellers: metrics.sellers24h, entries,
     tag: say(code, 'liquidity_tag', { change: slot.change(change) }, seed) ?? level, text,

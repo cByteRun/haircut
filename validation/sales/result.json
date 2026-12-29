@@ -1,0 +1,158 @@
+{
+  "day": "2026-12-18",
+  "lastSale": "2026-12-18T15:08:59.000Z",
+  "methodology": "v0.15",
+  "plan": {
+    "saleUsd": [
+      100,
+      5000
+    ],
+    "snapshotMinutes": 15,
+    "minSales": 300,
+    "minPools": 30,
+    "beforeFees": {
+      "median": 0.01,
+      "share": 0.9,
+      "within": 0.03
+    },
+    "fee": 0.005,
+    "scale": {
+      "share": 0.95,
+      "bps": 1
+    }
+  },
+  "sales": {
+    "trackedThatDay": 35147,
+    "sampled": 10000,
+    "inRange": 5950,
+    "withoutFreshSnapshot": 4493,
+    "compared": 1457,
+    "pools": 60
+  },
+  "beforeFees": {
+    "median": 0.000004,
+    "p10": -0.000941,
+    "p90": 0.000512,
+    "absMedian": 0.000092,
+    "absP90": 0.001814,
+    "within": 1451,
+    "withinShare": 0.995882
+  },
+  "afterFees": {
+    "median": 0.008472,
+    "p10": 0.000585,
+    "p90": 0.011599,
+    "absMedian": 0.00855,
+    "absP90": 0.01167
+  },
+  "fee": {
+    "sales": 5950,
+    "pools": 84,
+    "median": 0.009932,
+    "p10": 0.002998,
+    "p90": 0.011755,
+    "ofPayout": 0.01
+  },
+  "scale": {
+    "pools": 64,
+    "matched": 58,
+    "share": 0.90625,
+    "sales": 2541,
+    "salesMatched": 1853,
+    "usable": false
+  },
+  "byHaircut": [
+    {
+      "from": 0,
+      "to": 0.05,
+      "sales": 1396,
+      "pools": 57,
+      "within": 1396,
+      "absMedian": 0.000082,
+      "worst": 0.022521
+    },
+    {
+      "from": 0.05,
+      "to": 0.2,
+      "sales": 59,
+      "pools": 26,
+      "within": 55,
+      "absMedian": 0.009429,
+      "worst": 0.161145
+    },
+    {
+      "from": 0.2,
+      "to": 1,
+      "sales": 2,
+      "pools": 2,
+      "within": 0,
+      "absMedian": 0.043907,
+      "worst": 0.256582
+    }
+  ],
+  "byAge": [
+    {
+      "minutes": 0,
+      "sales": 1457,
+      "pools": 60,
+      "absMedian": 0.000092,
+      "absP90": 0.001814,
+      "within": 1451
+    },
+    {
+      "minutes": 60,
+      "sales": 1119,
+      "pools": 46,
+      "absMedian": 0.000164,
+      "absP90": 0.00286,
+      "within": 1103
+    },
+    {
+      "minutes": 180,
+      "sales": 702,
+      "pools": 36,
+      "absMedian": 0.000203,
+      "absP90": 0.001732,
+      "within": 702
+    },
+    {
+      "minutes": 300,
+      "sales": 392,
+      "pools": 33,
+      "absMedian": 0.000219,
+      "absP90": 0.00234,
+      "within": 392
+    }
+  ],
+  "examples": [
+    {
+      "rank": "median",
+      "tx": "5JUvyMrzWMBrNyDD8Ut5mA3EpAGZpAAcwGyb94MFPbnWgLpJkTGYFbFp7dh7wWp99ikxmdV2M9Q9DHkJgrJ454eF",
+      "valueUsd": 252.261325,
+      "estimateUsd": 250.898567,
+      "paidUsd": 250.921826,
+      "receivedUsd": 248.66353,
+      "miss": -0.000092
+    },
+    {
+      "rank": "p90",
+      "tx": "59phEpsQfjkAwtPoQAuFZfTFfEmGrevq4VGzNvXf3wmURYCbmKWoaG5pGoUW7YyappzJg68b9YZDfcj9bs4dFdYU",
+      "valueUsd": 203.672552,
+      "estimateUsd": 198.984698,
+      "paidUsd": 199.354096,
+      "receivedUsd": 198.855711,
+      "miss": -0.001814
+    },
+    {
+      "rank": "worst",
+      "tx": "3cc9N1zv7rgY3yPuhkesw7P8o25MYESayvt2kjko1EbEES3yxbCpnB7d9iJ6JRc8PWdzKk3ngUfewwtVkwehvWcR",
+      "valueUsd": 3410.265049,
+      "estimateUsd": 2284.91637,
+      "paidUsd": 1409.904048,
+      "receivedUsd": 1392.280247,
+      "miss": 0.256582
+    }
+  ],
+  "h1": "confirmed",
+  "h2": "confirmed"
+}

@@ -1,7 +1,7 @@
 /**
  * Share links that unfurl: a small HTML page with Open Graph and X card tags for crawlers, which sends a reader on
  * to the screen with the evidence. The image is the same PNG card the share dialog exports, so the preview, the
- * card and the X draft read one snapshot. See docs/ARCHITECTURE.md#text-and-cards.
+ * card and the X draft read one snapshot.
  */
 import { shareCoverVersion } from '../../shared/share.ts';
 

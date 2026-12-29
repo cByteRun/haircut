@@ -32,7 +32,7 @@ app.use('/api/*', securityHeaders);
 const gzip = compress();
 app.use('/api/*', (c, next) => (process.env.VERCEL ? next() : gzip(c, next)));
 /**
- * How long an answer is kept, docs/ARCHITECTURE.md#answers-and-caching: `browser` is `cache-control`, `edge` the seconds on Vercel's
+ * How long an answer is kept: `browser` is `cache-control`, `edge` the seconds on Vercel's
  * CDN. A deployment starts with an empty CDN cache, and it is also what brings a hosted app new snapshots.
  */
 const keep = (c: Context, browser: string, edge: number, stale = edge) => {

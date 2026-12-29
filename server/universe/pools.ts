@@ -1,6 +1,7 @@
 import { methodology } from '../../shared/methodology.ts';
 import { coingeckoImage } from '../../shared/icons.ts';
 import { mintOf, num } from '../coingecko.ts';
+import { solMint } from './sol-price.ts';
 import type { Metrics } from '../../shared/types.ts';
 
 export interface PoolObservation {
@@ -41,6 +42,7 @@ export function normalizePool(item: any, included: Map<string, any>): PoolObserv
     metrics: {
       priceUsd: price,
       reserveUsd: num(a.reserve_in_usd),
+      solUsd: mintOf(item?.relationships?.quote_token?.data?.id) === solMint ? num(a.quote_token_price_usd) : null,
       volume: window(a.volume_usd, ['h6', 'h24']),
       trades: { h24: sumOrNull(tx.h24?.buys, tx.h24?.sells) },
       wallets: { h6: num(tx.h6?.unique_traders), h24: num(tx.h24?.unique_traders) },

@@ -122,14 +122,14 @@ function evidenceOf(liquidity: LiquidityEvent[], trades: Trade[], seed: string):
     return {
       at: event.at, kind: named ? (add ? 'Liquidity Add' : 'Liquidity Remove') : 'Reserve Change',
       // A reserve change between snapshots is read in USD, so a price move changes it too: it is never called a removal.
-      detail: say(named ? (add ? 'EVID_LIQ_ADD' : 'EVID_LIQ_REMOVE') : add ? 'EVID_RESERVE_UP' : 'EVID_RESERVE_DOWN', 'autopsy_evidence',
+      detail: say(named ? (add ? 'EVID_LIQ_ADD' : 'EVID_LIQ_REMOVE') : add ? 'EVID_RESERVE_UP' : 'EVID_RESERVE_DOWN', 'case_evidence',
         { usd: usd(event.usd), change: slot.change(before ? event.usd / before : null), reserve_usd: slot.usd(event.after) }, `${seed}|${event.at}`) ?? '',
       source: solscanTx(event.tx) ? 'Solscan' : 'Haircut', url: solscanTx(event.tx),
     };
   });
   const largest = [...trades].sort((a, b) => b.usd - a.usd).slice(0, 4).map((trade): EvidenceItem => ({
     at: trade.at, kind: trade.kind === 'sell' ? 'Large Sell' : 'Large Buy',
-    detail: say('EVID_TRADE', 'autopsy_evidence', { usd: usd(trade.usd), side: slot.text(trade.kind), wallet: slot.text(`${trade.wallet.slice(0, 4)}…${trade.wallet.slice(-4)}`) }, seed) ?? '',
+    detail: say('EVID_TRADE', 'case_evidence', { usd: usd(trade.usd), side: slot.text(trade.kind), wallet: slot.text(`${trade.wallet.slice(0, 4)}…${trade.wallet.slice(-4)}`) }, seed) ?? '',
     source: solscanTx(trade.tx) ? 'Solscan' : 'Haircut', url: solscanTx(trade.tx),
   }));
   return [...changes, ...largest].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
@@ -166,7 +166,7 @@ export async function tokenCase(mint: string, snapshotId?: number): Promise<Toke
   ]);
   const history = (await readingsOf(stored)).filter((row) => row.asOf <= until);
 
-  // Liquidity Flow, docs/ARCHITECTURE.md#pool-change: the stored reading nearest `liquidityFlow.hours` before this one.
+  // Liquidity Flow: the stored reading nearest `liquidityFlow.hours` before this one.
   const target = until.getTime() - methodology.liquidityFlow.hours * 3600000;
   const then = history.filter((row) => row.asOf < until)
     .sort((a, b) => Math.abs(a.asOf.getTime() - target) - Math.abs(b.asOf.getTime() - target))[0];

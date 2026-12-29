@@ -4,7 +4,6 @@ import { say, slot } from '../copy/render.ts';
 
 /**
  * Who made the trade window's volume, by what each wallet did in it. Describes observed trading and names no role.
- * docs/ARCHITECTURE.md#wallets-in-the-trade-window.
  */
 
 const groupName: Record<WhoGroup, string> = {
@@ -31,7 +30,7 @@ export function whoTrades({ trades, reserveUsd, complete, seed }: {
   if (!trades.length) {
     return {
       verdict: 'Not read', code: 'WHO_NONE', tone: 'none', groups: [], window: null, points: [], reserveUsd,
-      text: [say('WHO_NONE', 'autopsy_strip', {}, key)].filter((line): line is string => !!line),
+      text: [say('WHO_NONE', 'case_strip', {}, key)].filter((line): line is string => !!line),
     };
   }
   const byWallet = new Map<string, { bought: number; sold: number; buys: number; sells: number }>();
@@ -59,15 +58,15 @@ export function whoTrades({ trades, reserveUsd, complete, seed }: {
   const entries = groups[0].wallets;
   const text = [
     leads
-      ? say('WHO_LEAD', 'autopsy_strip', {
+      ? say('WHO_LEAD', 'case_strip', {
         lead_share: slot.pct(lead.share), volume: slot.usd(volume), from: slot.time(window.from), lead: slot.text(groupName[lead.key]),
         lead_wallets: slot.count(lead.wallets), wallets: slot.count(byWallet.size),
       }, key)
-      : say('WHO_MIXED', 'autopsy_strip', {
+      : say('WHO_MIXED', 'case_strip', {
         lead_min: slot.pct(m.strip.leadShare), volume: slot.usd(volume), from: slot.time(window.from),
         lead: slot.text(groupName[lead.key]), lead_share: slot.pct(lead.share), second: slot.text(groupName[second.key]), second_share: slot.pct(second.share),
       }, key),
-    entries ? say('WHO_ENTRIES', 'autopsy_strip', { entries: slot.count(entries), entry_share: slot.pct(m.golden.entryShare), hold_conviction: slot.pct(m.golden.holdConviction) }, key) : null,
+    entries ? say('WHO_ENTRIES', 'case_strip', { entries: slot.count(entries), entry_share: slot.pct(m.golden.entryShare), hold_conviction: slot.pct(m.golden.holdConviction) }, key) : null,
   ].filter((line): line is string => !!line);
   const points = [...wallets].sort((a, b) => (b.bought + b.sold) - (a.bought + a.sold)).slice(0, m.strip.mapWallets)
     .map((row) => ({ wallet: row.wallet, boughtUsd: row.bought, soldUsd: row.sold, trades: row.buys + row.sells, group: row.group }));

@@ -88,5 +88,5 @@ record.expected = replay(record);
 mkdirSync('validation/cases', { recursive: true });
 const file = `validation/cases/${id}-${token.symbol.replace(/[^\w-]/g, '').toLowerCase() || mint.slice(0, 6)}.json`;
 writeFileSync(file, JSON.stringify(record, null, 2) + '\n');
-console.log(`${file}: stored ${row.state} (${row.code}), now ${record.expected.state}, autopsy score ${record.expected.autopsyScore}, ${record.expected.exit.verdict}, returns ${record.expected.exit.returnUsd ?? 'n/a'}, flow ${record.expected.liquidity?.level ?? 'n/a'}${record.expected.liquidity?.lp ? ` LP ${record.expected.liquidity.lp}` : ''}, ${trades.length} trades ${record.tradeSample.minutesAfterSnapshot} min after snapshot`);
+console.log(`${file}: stored ${row.state} (${row.code}), now ${record.expected.state}, score ${record.expected.autopsyScore}, ${record.expected.exit.verdict}, returns ${record.expected.exit.returnUsd ?? 'n/a'}, flow ${record.expected.liquidity?.level ?? 'n/a'}${record.expected.liquidity?.lp ? ` LP ${record.expected.liquidity.lp}` : ''}, ${trades.length} trades ${record.tradeSample.minutesAfterSnapshot} min after snapshot`);
 process.exit(0);

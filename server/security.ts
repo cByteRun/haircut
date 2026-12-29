@@ -5,7 +5,6 @@ import { LRUCache } from 'lru-cache';
 /**
  * Request guards. They keep the CoinGecko key from being spent by other sites or scripts (the organizer's access
  * terms forbid sharing the key or working around its rate limits) and keep visitors' wallet addresses private.
- * See docs/ARCHITECTURE.md#security-and-privacy.
  */
 
 /** Limits per client and per process. Not analytical parameters: they protect the API key and the server. */
@@ -14,8 +13,8 @@ export const limits = {
   icon: { perMinute: 240 },
   refresh: { perHour: 4 },
   /**
-   * Monthly CoinGecko credits left when visitors' live reads pause, docs/ARCHITECTURE.md#budget: the ceiling of collection
-   * here (24,138) and in Token Pulse (41,869), which shares the account, and a little room.
+   * Monthly CoinGecko credits left when visitors' live reads pause: the ceiling of collection
+   * here (24,138) and of another project on the same account (41,869), and a little room.
    */
   creditsForCollection: 70000,
   /** Largest JSON body a write route reads. */

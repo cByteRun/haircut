@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { isAddress } from '@solana/kit';
 import { LRUCache } from 'lru-cache';
-import { saleEstimate } from '../shared/exit-cost.ts';
+import { checkOf, saleEstimate } from '../shared/exit-cost.ts';
 import { methodology as m } from '../shared/methodology.ts';
 import type { LiquidityFlow, Meta, TokenRow, Verdict, WalletExposure, WalletHolding } from '../shared/types.ts';
 import { cgUncached, creditsPaused, num, sourceMode } from './coingecko.ts';
@@ -15,7 +15,7 @@ import { rowsWithFlow } from './views/cases.ts';
 
 /**
  * Wallet Exposure: a wallet's Solana tokens, what selling each position into its main pool returns, and which pools are
- * draining. See docs/ARCHITECTURE.md#wallet-exposure. Read-only: an address in, no signature, nothing stored.
+ * draining. Read-only: an address in, no signature, nothing stored.
  */
 
 /** An address typed or pasted as a link (Solscan, Solana Explorer, SolanaFM, Phantom profile …). Null when none is found. */
@@ -84,8 +84,8 @@ export function exposure(picked: Picked, found: Map<string, Found>, baseline: nu
     const read = exitCase(row, flow, baseline, { asOf: source === 'snapshot' ? info.asOf ?? readAt : readAt, snapshotId: source === 'snapshot' ? info.snapshotId ?? null : null });
     return {
       mint: token.mint, symbol: row.symbol || token.symbol, name: row.name || token.name, image: row.image, valueUsd: token.valueUsd, source, case: read,
-      sale: saleEstimate(row.dex, row.metrics.reserveUsd, token.valueUsd),
-      saleBefore: read.before ? saleEstimate(row.dex, read.before.reserveUsd, token.valueUsd) : null,
+      sale: saleEstimate(read, token.valueUsd),
+      saleBefore: read.before ? saleEstimate({ ...read.before, dex: row.dex }, token.valueUsd) : null,
     };
   });
   // Worst first: the money a sale leaves in the pool, then the verdict.
@@ -108,12 +108,18 @@ export function exposure(picked: Picked, found: Map<string, Found>, baseline: nu
     thin: slot.count(picked.thin || null), thin_usd: slot.usd(picked.thinUsd),
     beyond: slot.count(picked.beyond || null), beyond_usd: slot.usd(picked.beyondUsd), base_usd: slot.usd(picked.baseUsd || null),
   };
+  // A group with too few sales says little, so only the well-checked haircuts count.
+  const { salesCheck } = m;
+  slots.checked_n = slot.count(read.filter((holding) => checkOf(holding.case!.dex, holding.sale!)?.level === 'checked').length);
+  slots.check_size = slot.text(salesCheck.saleUsd.map((value) => `$${value.toLocaleString('en-US')}`).join(' to '));
+  slots.check_limit = slot.text(`${salesCheck.groups.findLast((group) => group.sales >= salesCheck.few)!.to * 100}%`);
   const line = (code: string) => say(code, 'wallet', slots, seed);
   return {
     meta: info, readAt, holdings, verdicts,
     totals: { valueUsd, returnUsd, lossUsd: valueUsd - returnUsd, read: read.length, checked: holdings.length, walletUsd: picked.valueUsd },
     headline: line(!holdings.length ? 'WALLET_EMPTY' : read.length ? 'WALLET_HEADLINE' : 'WALLET_UNREAD_ALL') ?? '',
     body: line(risky.some((group) => group.count) ? 'WALLET_RISKY' : 'WALLET_CLEAR') ?? '',
+    check: read.length ? line('WALLET_CHECK') : null,
     notes: ['WALLET_LIMIT', 'WALLET_UNREAD', 'WALLET_THIN', 'WALLET_BEYOND', 'WALLET_BASE'].map(line).filter((text): text is string => !!text),
   };
 }

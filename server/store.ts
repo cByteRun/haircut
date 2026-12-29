@@ -4,8 +4,9 @@ import { sourceMode } from './coingecko.ts';
 import { stateShort } from './copy/narratives.ts';
 import type { StoredToken } from './storage/format.ts';
 import { readManifest, snapshotRows, storedToken } from './storage/store.ts';
+import { pastSolUsd } from './universe/sol-price.ts';
 
-/** The questions screens ask of the snapshot store. The files behind them are in server/storage, docs/ARCHITECTURE.md#storage. */
+/** The questions screens ask of the snapshot store. The files behind them are described in server/storage/format.ts. */
 
 const hour = 3600000;
 export interface SnapshotRef { id: number; asOf: Date; source: string }
@@ -69,14 +70,14 @@ export async function rowsOf(snapshotId: number): Promise<TokenRow[]> {
 }
 
 /** One stored reading of a token: enough for its reserve history, its states and the earlier side of a Liquidity Flow. */
-export interface Reading { asOf: Date; state: State; metrics: Pick<Metrics, 'reserveUsd' | 'priceUsd' | 'pool'> }
+export interface Reading { asOf: Date; state: State; metrics: Pick<Metrics, 'reserveUsd' | 'solUsd' | 'priceUsd' | 'pool'> }
 
 export async function readingsOf(token: Pick<StoredToken, 'readings'> | null): Promise<Reading[]> {
   if (!token) return [];
-  const times = new Map((await readManifest()).times);
+  const times = new Map((await readManifest()).times.map(([id, at, solUsd]) => [id, { at, solUsd: solUsd === undefined ? pastSolUsd(at) : solUsd }]));
   const { id, state, reserve, price, pool } = token.readings;
   return id.map((item, index) => ({
-    asOf: new Date(times.get(item)!), state: state[index], metrics: { reserveUsd: reserve[index], priceUsd: price[index], pool: pool[index] },
+    asOf: new Date(times.get(item)!.at), state: state[index], metrics: { reserveUsd: reserve[index], solUsd: times.get(item)!.solUsd, priceUsd: price[index], pool: pool[index] },
   }));
 }
 /** A token's readings at every snapshot of the last `history.days`, oldest first, also at the snapshots no longer stored in full. */

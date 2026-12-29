@@ -6,7 +6,7 @@ import { promisify } from 'node:util';
 import { brotliCompress, brotliDecompress, constants } from 'node:zlib';
 
 /**
- * Files of the snapshot store, docs/ARCHITECTURE.md#storage. `manifest.json` names every other file; those are JSON under
+ * Files of the snapshot store, server/storage/format.ts. `manifest.json` names every other file; those are JSON under
  * Brotli with a part of their SHA-256 in the name, so a file never changes after it is written. A write puts the new
  * files first and replaces the manifest last, so a reader sees the store before the write or after it, never between.
  */

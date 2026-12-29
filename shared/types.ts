@@ -1,7 +1,7 @@
 import type { states } from './methodology.ts';
 
 export type State = (typeof states)[number];
-/** Lifecycle rule that matched, see docs/ARCHITECTURE.md#states-under-the-verdict. */
+/** Lifecycle rule that matched, see server/lifecycle/classify.ts. */
 export type StateCode = 'STATE_UNKNOWN_NO_DATA' | 'STATE_DORMANT' | 'STATE_UNKNOWN_FEW_TRADES' | 'STATE_ZOMBIE' | 'STATE_REVIVING'
   | 'STATE_DECLINING_RESERVE' | 'STATE_DECLINING_VOLUME' | 'STATE_DECLINING_HOLD' | 'STATE_ALIVE' | 'STATE_GOLDEN' | 'STATE_UNKNOWN_THIN_RESERVE'
   | 'STATE_ALIVE_GOLDEN_SETUP' | 'STATE_ALIVE_GOLDEN_LOST';
@@ -19,6 +19,8 @@ export interface Signal {
 export interface Metrics {
   priceUsd: number | null;
   reserveUsd: number | null;
+  /** Price of SOL at the reading, for a pool quoted in SOL. Null for another quote or an unknown price: a PumpSwap sale is then unavailable. */
+  solUsd?: number | null;
   volume: { h6: number | null; h24: number | null };
   trades: { h24: number | null };
   wallets: { h6: number | null; h24: number | null };
@@ -26,7 +28,7 @@ export interface Metrics {
   sellers24h: number | null;
   /** Main pool the metrics were read from. Stored with observations from v0.11 on; absent before. */
   pool?: string;
-  /** Golden evidence read at the snapshot for Golden candidates (v0.14, Analyst key), docs/ARCHITECTURE.md#states-under-the-verdict. */
+  /** Golden evidence read at the snapshot for Golden candidates (v0.14, Analyst key), server/lifecycle/classify.ts. */
   golden?: GoldenEvidence;
 }
 
@@ -89,6 +91,8 @@ export interface LiquidityFlow {
   hours: number | null;
   reserveBefore: number | null;
   reserveNow: number | null;
+  /** Price of SOL at the earlier reading. */
+  solBefore: number | null;
   /** Reserve now ÷ reserve then − 1. */
   change: number | null;
   /** Constant-product pools only: the part a price move explains (√ of the price ratio − 1) and the depth part. */
@@ -121,6 +125,9 @@ export interface SaleEstimate {
   priceDrop: number | null;
 }
 
+/** How far executed sales back an estimate, with the generated sentence. */
+export interface SaleCheck { level: 'checked' | 'few' | 'none'; text: string }
+
 /** One token read as an exit case. */
 export interface ExitCase {
   mint: string; pool: string; dex: string; symbol: string; name: string; image: string | null;
@@ -128,13 +135,17 @@ export interface ExitCase {
   state: State;
   verdict: Verdict;
   reserveUsd: number | null;
+  /** Price of SOL at the reading, which a PumpSwap sale needs. */
+  solUsd: number | null;
   now: SaleEstimate;
   /** The same sale against the same pool at the earlier Liquidity Flow reading. */
-  before: { at: string; hours: number; reserveUsd: number; sale: SaleEstimate } | null;
+  before: { at: string; hours: number; reserveUsd: number; solUsd: number | null; sale: SaleEstimate } | null;
   /** Baseline pools read, how many return more than this one, and the median return. */
   baseline: { pools: number; better: number; medianUsd: number } | null;
   /** Generated: the finding, the rule behind the verdict, and the limits of the estimate. */
   headline: string; why: string; compare: string | null; caveat: string;
+  /** Null when there is no estimate to check. */
+  check: SaleCheck | null;
 }
 
 /** Return of the same sale across every constant-product pool of one snapshot, by group. */
@@ -175,7 +186,7 @@ export interface Trade {
   tx: string;
 }
 
-/** Top traders in the window, docs/ARCHITECTURE.md#wallets-in-the-trade-window. Window totals in USD; no profit is read. */
+/** Top traders in the window. Window totals in USD; no profit is read. */
 export interface TopTraders {
   window: { from: string; to: string; trades: number; wallets: number; volumeUsd: number; complete: boolean } | null;
   rows: {
@@ -223,7 +234,7 @@ export type GoldenKey = 'signals' | 'exit' | 'flow' | 'twoWay' | 'entries' | 'ho
 export type AnswerTone = 'firm' | 'neutral' | 'watch' | 'weak' | 'none';
 
 /**
- * Decision strip, docs/ARCHITECTURE.md#wallets-in-the-trade-window. Who trades: the trade window's volume split by what each wallet did
+ * Decision strip. Who trades: the trade window's volume split by what each wallet did
  * in it. Groups are observed behaviour, never roles: `entry` bought at least `golden.entryShare` of the reserve and sold at
  * most 1 − `golden.holdConviction` of it; `twoWay` bought and sold; `buyOnly` and `sellOnly` traded one side.
  */
@@ -289,6 +300,8 @@ export interface WalletExposure {
   verdicts: { verdict: Verdict; count: number; valueUsd: number }[];
   totals: { valueUsd: number; returnUsd: number; lossUsd: number; read: number; checked: number; walletUsd: number | null };
   headline: string; body: string; notes: string[];
+  /** Generated: how many positions resemble the executed sales the estimate was checked on. Null without an estimate. */
+  check: string | null;
 }
 
 /** One row of the token search. `pool` is the first `poolPrefix` characters of its main pool, enough to match a pasted address. */

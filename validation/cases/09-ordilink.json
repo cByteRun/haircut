@@ -2348,7 +2348,7 @@
     }
   },
   "expected": {
-    "methodology": "v0.14",
+    "methodology": "v0.15",
     "state": "Declining",
     "code": "STATE_DECLINING_RESERVE",
     "score": 1,
@@ -2359,11 +2359,11 @@
     ],
     "exit": {
       "verdict": "Draining",
-      "returnUsd": 936.72,
-      "beforeUsd": 960.54,
-      "headline": "Selling $1,000 of $ORDILINK returns $937. 6h earlier it returned $961.",
+      "returnUsd": 938.67,
+      "beforeUsd": 961.31,
+      "headline": "Selling $1,000 of $ORDILINK returns $939. 6h earlier it returned $961.",
       "why": "Draining: the pool reserve fell 39% in 6h, from $48.7K to $29.6K.",
-      "caveat": "Estimate from the main pool reserve. Swap fees and routes through other pools are not included."
+      "caveat": "Estimate from the main pool reserve, before swap fees. The median fee was 1.0% of the payout in 5,950 executed PumpSwap sales, so the seller gets less than shown. Routes through other pools are not included."
     },
     "liquidity": {
       "level": "Outflow",

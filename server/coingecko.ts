@@ -14,7 +14,7 @@ type Query = Record<string, string | number | boolean | undefined>;
 const usage = new AsyncLocalStorage<{ requests: number }>();
 
 /**
- * How a request reaches CoinGecko, docs/ARCHITECTURE.md#coingecko-api-and-caching:
+ * How a request reaches CoinGecko:
  * `analyst` with COINGECKO_API; `demo` with the free COINGECKO_DEMO_API, for collection only, so visitors cannot spend
  * its 10,000 monthly credits; `keyless` through the public GeckoTerminal API.
  */
