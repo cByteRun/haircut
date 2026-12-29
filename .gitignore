@@ -9,8 +9,11 @@ node_modules/
 !.env.example
 /data/
 
-# Local notes, checks and scratch files
+# Local notes, research, raw exports, checks and scratch files
 ТЗ
+/research/
+/notes/
+*.local.*
 /.audit/
 tmp*
 
@@ -24,3 +27,8 @@ tmp*
 # Promo video project and its renders, kept on this machine only
 /video/
 /out/
+*.mp4
+*.mov
+*.webm
+*.wav
+*.mp3
