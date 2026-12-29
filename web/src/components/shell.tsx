@@ -22,7 +22,7 @@ function Tabs({ className }: { className?: string }) {
   return (
     <nav aria-label="Screens" className={cn('flex items-stretch', className)}>
       {screens.map(({ label, to }) => (
-        <NavLink key={to} to={to} className={({ isActive }) => cn('flex flex-1 items-center justify-center border-b-2 px-2 text-center text-[13px] font-medium whitespace-nowrap transition-colors sm:flex-none sm:px-4 sm:text-[14px]', isActive ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground')}>{label}</NavLink>
+        <NavLink key={to} to={to} className={({ isActive }) => cn('my-auto flex min-h-9 flex-1 items-center justify-center rounded-full px-2 text-center text-[13px] font-medium whitespace-nowrap transition-colors pointer-coarse:min-h-11 sm:flex-none sm:px-4 sm:text-[15px]', isActive ? 'bg-plate font-semibold text-foreground' : 'text-muted-foreground hover:text-foreground')}>{label}</NavLink>
       ))}
     </nav>
   );
@@ -57,23 +57,23 @@ export function Shell() {
   return (
     <div className="flex min-h-screen flex-col">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:rounded focus:bg-popover focus:px-3 focus:py-2">Skip to content</a>
-      <header className="sticky top-0 z-40 border-b bg-background">
-        <div className="mx-auto flex h-14 max-w-[1120px] items-center gap-4 px-4 sm:px-6">
+      <header className="sticky top-0 z-40 bg-background">
+        <div className="mx-auto flex h-16 max-w-[1168px] items-center gap-4 px-4 sm:px-6">
           <Link to="/" className="flex min-h-11 shrink-0 items-center gap-2.5" aria-label="Haircut home">
             <img src="/assets/haircut-mark.svg" width="30" height="30" alt="" />
             <span className="font-display text-[20px] font-extrabold tracking-[-0.03em]">Haircut</span>
           </Link>
-          <Tabs className="hidden h-full sm:ml-4 sm:flex" />
+          <Tabs className="ml-4 hidden h-full gap-1 lg:flex" />
           {/* Apart from the tabs: it explains the number on all three screens and is not a screen of its own. */}
           <NavLink to="/method" className={({ isActive }) => cn('ml-auto inline-flex min-h-11 items-center text-[13px] font-medium whitespace-nowrap underline-offset-4 transition-colors hover:text-foreground hover:underline sm:text-[14px]', isActive ? 'text-foreground underline' : 'text-muted-foreground')}>How it works</NavLink>
           <Button variant="outline" onClick={() => setSearch(true)} className="-mr-2 text-muted-foreground" aria-label="Search tokens"><Search /><span className="hidden md:inline">Search</span><kbd className="hidden font-mono text-[12px] lg:inline">Ctrl K</kbd></Button>
           <ThemeToggle />
         </div>
-        <Tabs className="h-11 border-t sm:hidden" />
+        <Tabs className="mx-auto h-12 max-w-[1168px] px-2 pb-1 sm:px-4 lg:hidden" />
       </header>
-      <main id="main" className="mx-auto w-full max-w-[1120px] flex-1 px-4 pt-6 pb-16 sm:px-6 sm:pt-10"><Outlet /></main>
+      <main id="main" className="mx-auto w-full max-w-[1168px] flex-1 px-4 pt-4 pb-20 sm:px-6 sm:pt-6 sm:pb-28"><Outlet /></main>
       <footer className="border-t">
-        <div className="mx-auto flex max-w-[1120px] flex-wrap items-center gap-x-6 gap-y-3 px-4 py-5 text-[13px] text-muted-foreground sm:px-6">
+        <div className="mx-auto flex max-w-[1168px] flex-wrap items-center gap-x-6 gap-y-3 px-4 py-5 text-[13px] text-muted-foreground sm:px-6">
           <CoinGeckoAttribution labelClassName="" />
           <span className="inline-flex items-center gap-2"><SolanaMark className="h-3 w-4" /> Solana, read-only</span>
           <span className="num">{asOf ? <>Snapshot {dateTime(asOf)} UTC, {ago(asOf)}</> : 'Waiting for a snapshot'}</span>

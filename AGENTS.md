@@ -35,7 +35,7 @@ Before the release that brings v0.15 to the site, run `node --env-file-if-exists
 
 ## What to commit
 
-- **Commit** code, tests, the two documents, and evidence that a test or a published number reads from `validation/`.
+- **Commit** code, tests, the documents below, and evidence that a test or a published number reads from `validation/`.
 - **Keep local:** research, briefs and drafts (`ТЗ/`, `research/`, `notes/`), video and renders (`video/`, `out/`), agent settings, `data/` and `.env`. A raw export stays local too; commit only the rows a check needs.
 - Look at `git status` and at the size of new files before a commit. Anything over 1 MB needs a reason in the commit message.
 - One commit is one topic. Do not push, merge or deploy unless asked.
@@ -47,5 +47,6 @@ Before the release that brings v0.15 to the site, run `node --env-file-if-exists
 | [README](README.md) | What is it, and why believe it? | A screen, a command or a check changes |
 | [Accuracy](docs/ACCURACY.md) | How is the number made, how was it checked, where does it fail? | The formula, a check or its numbers change |
 | [Architecture](docs/ARCHITECTURE.md) | Where does each number come from, and in which file? | A folder, a route or the path of a number changes |
+| [Design](DESIGN.md) | How does a screen show the number? | A color, a type size or a layout rule changes |
 
 No other documents. Everything else is a comment next to the code. Findings are worded only in `server/copy/templates.ts`. Write in plain English and describe what the code does now. Keep the README headings `How CoinGecko API is used` and `How Solana is used`.

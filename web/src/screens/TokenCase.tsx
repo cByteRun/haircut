@@ -1,7 +1,7 @@
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router';
 import type { TokenCase as Data } from '@shared/types';
-import { Empty, Marked, Section, stateColor, TokenAvatar } from '@/components/common';
-import { casePath } from '@/components/exit';
+import { Empty, Fold, Marked, Section, stateColor, TokenAvatar } from '@/components/common';
+import { casePath, VerdictBadge } from '@/components/exit';
 import { ExternalButtons } from '@/components/external';
 import { LoadingPanel } from '@/components/loading';
 import { Evidence, ReserveSection, TopWallets, WalletMap } from '@/components/pool';
@@ -9,15 +9,14 @@ import { Sale } from '@/components/sale';
 import { ShareButton } from '@/components/share';
 import { Button } from '@/components/ui/button';
 import { useCases, useTokenCase } from '@/lib/api';
-import { count, dateTime, usd } from '@/lib/format';
+import { ago, count, dateTime, usd } from '@/lib/format';
 
 /** The classifier under the verdict: its seven states, the five signals and the recorded path. */
 function UnderTheHood({ data }: { data: Data }) {
   const { token, timeline } = data;
   return (
-    <details id="rules" className="panel scroll-mt-20 p-4 sm:p-5">
-      <summary className="cursor-pointer text-[15px] font-semibold">The rules under this verdict <span className="ml-1 font-normal text-muted-foreground">state {token.state}, {token.score} of {token.signals.length} Zombie signals</span></summary>
-      <div className="mt-4 grid grid-cols-1 gap-6 text-[13px] lg:grid-cols-2">
+    <Fold title="The rules under this verdict" note={`state ${token.state}, ${token.score} of ${token.signals.length} Zombie signals`} anchors={['rules']}>
+      <div id="rules" className="grid grid-cols-1 gap-8 text-[14px] lg:grid-cols-2">
         <ul className="grid content-start gap-2">
           {token.signals.map((signal) => <li key={signal.key} className="flex gap-3"><span className="w-14 shrink-0 font-semibold" style={{ color: signal.hit ? 'var(--dead)' : 'var(--muted-foreground)' }}>{signal.hit ? 'Fires' : 'Clear'}</span><span className="text-foreground/85"><Marked text={signal.evidence} /></span></li>)}
         </ul>
@@ -27,27 +26,33 @@ function UnderTheHood({ data }: { data: Data }) {
           <p className="mt-4 text-muted-foreground">24h volume {usd(token.metrics.volume.h24)}, reserve {usd(token.metrics.reserveUsd)}. <Link to="/method" className="text-primary hover:underline">Read the method</Link></p>
         </div>
       </div>
-    </details>
+    </Fold>
   );
 }
 
 function Case({ data, pinned }: { data: Data; pinned: boolean }) {
   const { exitCase: read, token } = data;
   return (
-    <div className="grid grid-cols-1 gap-5">
+    <div className="grid grid-cols-1 gap-14 sm:gap-16">
+      <div className="-mb-8 grid grid-cols-1 gap-4 sm:-mb-10">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-3.5">
           <TokenAvatar image={token.image} symbol={token.symbol} mint={token.mint} size={48} />
-          <div className="min-w-0"><h1 className="truncate text-[26px] leading-tight font-bold tracking-tight">${token.symbol.toUpperCase()}</h1>
-            <p className="text-[13px] break-words text-muted-foreground">{token.name}, read {dateTime(read.asOf)} UTC{pinned && data.archived && <> (<Link to={`/case/${token.mint}`} className="text-primary hover:underline">open the latest reading</Link>)</>}</p></div>
+          <div className="min-w-0"><div className="flex flex-wrap items-center gap-x-3"><h1 className="max-w-full truncate text-[28px] leading-tight font-extrabold tracking-[-0.03em]">${token.symbol.toUpperCase()}</h1><VerdictBadge verdict={read.verdict} className="text-[14px]" /></div>
+            <p className="t-note break-words text-muted-foreground num">{token.name}, read {dateTime(read.asOf)} UTC, {ago(read.asOf)}{pinned && data.archived && <> (<Link to={`/case/${token.mint}`} className="text-primary hover:underline">open the latest reading</Link>)</>}</p></div>
         </div>
         <div className="flex flex-wrap items-center gap-2"><ExternalButtons mint={token.mint} pool={token.pool} coingeckoId={data.coingeckoId} />{read.now.returnUsd != null && <ShareButton data={data} topic="exit" label="Share case card" />}</div>
       </header>
+      <p className="max-w-[80ch] t-body"><Marked text={read.now.returnUsd == null ? null : read.why} /></p>
+      </div>
       <Sale data={data} />
-      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2"><ReserveSection data={data} /><WalletMap data={data} /></div>
-      <TopWallets data={data} />
-      <Evidence data={data} />
-      <UnderTheHood data={data} />
+      <ReserveSection data={data} />
+      <div className="rows">
+        <Fold title="Wallets and transactions" note="Who traded this pool, with links to Solscan" anchors={['wallet-map', 'top-wallets', 'evidence']}>
+          <div className="grid grid-cols-1 gap-12"><WalletMap data={data} /><TopWallets data={data} /><Evidence data={data} /></div>
+        </Fold>
+        <UnderTheHood data={data} />
+      </div>
     </div>
   );
 }

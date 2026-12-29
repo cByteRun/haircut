@@ -18,17 +18,17 @@ export function LoadingPanel({ title, detail, wait, compact, className }: {
   }, []);
 
   return (
-    <div className={cn('grid place-items-center rounded-xl border bg-card px-4 text-center',
-      compact ? 'min-h-28 py-4' : 'min-h-60 py-8', className)}>
+    <div className={cn('plate grid place-items-center px-4 text-center',
+      compact ? 'min-h-28 py-4' : 'min-h-[420px] py-8', className)}>
       <div className="flex max-w-md flex-col items-center gap-2.5">
         <div aria-hidden="true" className="mb-1 flex h-10 items-center gap-1">
           {bars.map((bar) => <span key={bar} className={cn('w-1 rounded-full bg-primary motion-safe:animate-pulse', bar)} />)}
         </div>
         <div role="status" aria-busy="true">
-          <p className="text-sm font-medium text-foreground">{title}</p>
-          {detail && <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{detail}</p>}
+          <p className="text-[15px] font-medium text-foreground">{title}</p>
+          {detail && <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">{detail}</p>}
         </div>
-        <p aria-hidden="true" className="text-xs tabular-nums text-muted-foreground">{seconds}s elapsed{wait && ` · ${wait}`}</p>
+        <p aria-hidden="true" className="text-[13px] tabular-nums text-muted-foreground">{seconds}s elapsed{wait && ` · ${wait}`}</p>
       </div>
     </div>
   );

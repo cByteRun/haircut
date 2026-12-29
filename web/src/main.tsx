@@ -39,7 +39,7 @@ function RouteLoadError() {
   }, [chunkFailed, destination]);
 
   return (
-    <section role="alert" className="mx-auto my-8 grid max-w-md justify-items-start gap-3 rounded-xl border bg-card p-5">
+    <section role="alert" className="mx-auto my-8 grid max-w-md justify-items-start gap-3">
       <h1 className="text-lg font-semibold">This screen couldn’t load</h1>
       <p className="text-sm text-muted-foreground">Reload the screen to try again.</p>
       <Button asChild><a href={destination}>Reload screen</a></Button>

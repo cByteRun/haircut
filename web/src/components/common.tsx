@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Info } from 'lucide-react';
+import { ChevronDown, Info } from 'lucide-react';
+import { useLocation } from 'react-router';
 import { isMarked, segments } from '@shared/marks';
 import { coingeckoImage, iconTimeoutMs } from '@shared/icons';
 import type { State } from '@shared/types';
@@ -55,7 +56,7 @@ export function InfoTip({ children }: { children: ReactNode }) {
 }
 
 export function Empty({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn('grid place-items-center rounded-lg border border-dashed border-border/80 px-4 py-6 text-center text-[12.5px] text-muted-foreground', className)}>{children}</div>;
+  return <div className={cn('grid place-items-center rounded-[14px] border border-dashed border-input px-4 py-6 text-center text-[14px] text-muted-foreground', className)}>{children}</div>;
 }
 
 export function SolanaMark({ className }: { className?: string }) {
@@ -76,20 +77,37 @@ export function Marked({ text }: { text: string | null | undefined }) {
   return <>{segments(text).map((part, index) => (part.marked ? <strong key={index} className="font-semibold text-foreground num">{part.text}</strong> : <span key={index}>{part.text}</span>))}</>;
 }
 
-/** One titled block of a page. `id` is the anchor share links open. */
+/** One titled block of a page, on the bare canvas. `id` is the anchor share links open. */
 export function Section({ id, title, tip, note, action, children, className }: {
   id?: string; title: string; tip?: ReactNode; note?: ReactNode; action?: ReactNode; children: ReactNode; className?: string;
 }) {
   return (
-    <section id={id} className={cn('panel min-w-0 scroll-mt-20 p-4 sm:p-5', className)}>
+    <section id={id} className={cn('min-w-0 scroll-mt-24', className)}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="flex items-center gap-1 text-[18px] font-bold tracking-[-0.01em]">{title}{tip && <InfoTip>{tip}</InfoTip>}</h2>
-          {note && <p className="mt-0.5 text-[13px] text-muted-foreground">{note}</p>}
+          <h2 className="t-title flex items-center gap-1.5">{title}{tip && <InfoTip>{tip}</InfoTip>}</h2>
+          {note && <p className="mt-1.5 max-w-[75ch] text-[15px] leading-relaxed text-muted-foreground">{note}</p>}
         </div>
         {action}
       </div>
-      <div className="mt-4">{children}</div>
+      <div className="mt-5">{children}</div>
     </section>
+  );
+}
+
+/** Evidence that does not change the number, closed until asked for. A link to an anchor inside opens it. */
+export function Fold({ title, note, anchors, children }: { title: string; note: ReactNode; anchors: string[]; children: ReactNode }) {
+  const { hash } = useLocation();
+  const asked = anchors.includes(hash.slice(1));
+  const [open, setOpen] = useState(asked);
+  useEffect(() => { if (asked) setOpen(true); }, [asked, hash]);
+  return (
+    <details open={open} onToggle={(event) => setOpen(event.currentTarget.open)} className="group py-1">
+      <summary className="flex min-h-16 cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-0.5 py-3 [&::-webkit-details-marker]:hidden">
+        <ChevronDown aria-hidden="true" className="size-5 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180" />
+        <span className="text-[17px] font-semibold">{title}</span><span className="t-note text-muted-foreground max-sm:w-full max-sm:pl-8">{note}</span>
+      </summary>
+      <div className="pt-5 pb-10">{children}</div>
+    </details>
   );
 }

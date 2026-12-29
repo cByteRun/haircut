@@ -32,7 +32,7 @@ export function TokenSearch({ autoFocus, onDone, inline }: { autoFocus?: boolean
     <div className="relative" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false); }}>
       <Search aria-hidden="true" className="pointer-events-none absolute left-4 size-4 text-muted-foreground" style={{ top: inline ? 20 : 14 }} />
       <Input autoFocus={autoFocus} value={query} role="combobox" aria-expanded={open && options.length > 0} aria-controls={id} aria-activedescendant={open && options[active] ? `${id}-${active}` : undefined}
-        aria-label="Search a token or paste a Solana mint" placeholder="Token symbol or Solana mint" autoComplete="off" spellCheck={false} className={cn('pl-11 text-[16px]', inline ? 'h-14 bg-card text-[17px]' : 'h-11')}
+        aria-label="Search a token or paste a Solana mint" placeholder="Token symbol or Solana mint" autoComplete="off" spellCheck={false} className={cn('pl-11 text-[16px]', inline ? 'h-14 text-[17px]' : 'h-11')}
         onFocus={() => setFocused(true)} onChange={(event) => { setQuery(event.target.value); setActive(0); setFocused(true); }}
         onKeyDown={(event) => {
           if (event.key === 'Enter') { event.preventDefault(); go(options[active]); }
@@ -41,7 +41,7 @@ export function TokenSearch({ autoFocus, onDone, inline }: { autoFocus?: boolean
           if (event.key === 'Escape' && inline) setFocused(false);
         }} />
       {open && (
-        <div id={id} role="listbox" aria-label="Tokens" className={cn('grid gap-0.5 overflow-y-auto scrollbar-thin', inline ? 'absolute inset-x-0 top-15 z-30 max-h-[360px] rounded-lg border bg-popover p-1.5 shadow-xl' : 'mt-2 max-h-[380px]')}>
+        <div id={id} role="listbox" aria-label="Tokens" className={cn('grid gap-0.5 overflow-y-auto scrollbar-thin', inline ? 'absolute inset-x-0 top-15 z-30 max-h-[360px] rounded-[14px] border border-input bg-popover p-1.5' : 'mt-2 max-h-[380px]')}>
           {index.isPending && <p className="px-2 py-3 text-[13px] text-muted-foreground">Loading tokens…</p>}
           {index.error && !isMint && <p className="px-2 py-3 text-[13px]">Token list unavailable. Paste a mint to open its case.</p>}
           {index.data && !options.length && <p className="px-2 py-3 text-[13px] text-muted-foreground">No token in the snapshot matches. Paste its mint to read it live.</p>}
@@ -50,7 +50,7 @@ export function TokenSearch({ autoFocus, onDone, inline }: { autoFocus?: boolean
             return (
               <button key={mint} id={`${id}-${at}`} type="button" role="option" aria-selected={at === active} tabIndex={-1} onMouseDown={(event) => event.preventDefault()} onMouseEnter={() => setActive(at)} onClick={() => go(mint)}
                 className={cn('flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-2 text-left', at === active && 'bg-accent')}>
-                {row ? <><TokenAvatar image={null} mint={row.mint} symbol={row.symbol} size={26} /><span className="min-w-0 flex-1"><span className="block truncate text-[14px] font-medium">{row.symbol}</span><span className="block truncate text-[12px] text-muted-foreground">{row.name}</span></span><VerdictBadge verdict={row.verdict} className="text-[12px]" /></>
+                {row ? <><TokenAvatar image={null} mint={row.mint} symbol={row.symbol} size={26} /><span className="min-w-0 flex-1"><span className="block truncate text-[14px] font-medium">{row.symbol}</span><span className="block truncate text-[13px] text-muted-foreground">{row.name}</span></span><VerdictBadge verdict={row.verdict} className="text-[13px]" /></>
                   : <span className="truncate text-[14px]">Read {mint} live</span>}
               </button>
             );

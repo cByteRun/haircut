@@ -52,11 +52,11 @@ function Falling({ from, to }: { from: number; to: number }) {
   return <span aria-hidden="true">{money(value)}</span>;
 }
 
-const layout = 'grid items-center gap-x-12 gap-y-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]';
-const coinBox = 'mx-auto aspect-square w-[min(74vw,38svh)] lg:order-2 lg:w-[min(100%,68svh)]';
+const layout = 'plate grid items-center gap-x-10 gap-y-2 px-5 py-6 sm:p-9 lg:min-h-[min(720px,calc(100svh-190px))] lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:p-12';
+const coinBox = 'mx-auto aspect-square w-[min(64vw,32svh)] lg:order-2 lg:w-[min(100%,58svh)]';
 
 function Hook({ saleUsd }: { saleUsd: number }) {
-  return <h1 className="text-[clamp(2.6rem,1.4rem+5.2vw,5.75rem)] leading-[0.95] font-extrabold tracking-[-0.045em]"><span className="block">Your {money(saleUsd)}</span> <span className="block">is not {money(saleUsd)}.</span></h1>;
+  return <h1 className="text-[clamp(2.6rem,1.5rem+4.4vw,5.25rem)] leading-[0.95] font-extrabold tracking-[-0.045em]"><span className="block">Your {money(saleUsd)}</span> <span className="block">is not {money(saleUsd)}.</span></h1>;
 }
 
 /** The same frame while the snapshot loads, so nothing jumps when the first token arrives. */
@@ -134,7 +134,7 @@ export function GuessGame({ list }: { list: Round[] }) {
             </div>
           )}
         </div>
-        <p className="mt-3 text-[13px] leading-relaxed text-muted-foreground num">{done ? 'Estimates from each pool reserve, before fees.' : <>Token {at + 1} of {list.length}. Estimate from the pool reserve, before fees. Read {dateTime(round.at)} UTC.{guess < saleUsd && ' The dashed line is your guess.'}</>}</p>
+        <p className="mt-3 t-note text-muted-foreground num">{done ? 'Estimates from each pool reserve, before fees.' : <>Token {at + 1} of {list.length}. Estimate from the pool reserve, before fees. Read {dateTime(round.at)} UTC.{guess < saleUsd && ' The dashed line is your guess.'}</>}</p>
       </div>
     </div>
   );

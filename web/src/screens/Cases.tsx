@@ -1,45 +1,37 @@
 import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router';
 import type { CasesView } from '@shared/types';
+import { Coin } from '@/components/coin';
 import { Empty, Marked, Section, TokenAvatar } from '@/components/common';
-import { CaseBars, casePath, CaseRow, CheckNote, haircut, money, PoolStrip, VerdictBadge } from '@/components/exit';
+import { casePath, CaseRow, CheckNote, haircut, money, PoolField, VerdictBadge } from '@/components/exit';
 import { LoadingPanel } from '@/components/loading';
 import { TokenSearch } from '@/components/search';
 import { Button } from '@/components/ui/button';
 import { useCases } from '@/lib/api';
-import { count, dateTime } from '@/lib/format';
+import { dateTime } from '@/lib/format';
 
-/** The worked example: one real token, its sale and its haircut. */
+/** The worst case on the plate: one real token, its sale and its haircut. */
 function LeadCase({ read }: { read: CasesView['cases'][number] }) {
+  const { now, before, baseline } = read;
   return (
-    <article className="panel grid min-w-0 gap-x-12 gap-y-7 p-5 sm:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+    <article className="plate grid min-w-0 items-center gap-x-12 gap-y-6 p-5 sm:p-9 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:p-11">
       <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <span className="flex min-w-0 items-center gap-2.5"><TokenAvatar image={read.image} symbol={read.symbol} mint={read.mint} size={30} /><span className="truncate text-[15px] font-semibold">${read.symbol.toUpperCase()}</span></span>
-          <VerdictBadge verdict={read.verdict} />
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="flex min-w-0 items-center gap-2.5"><TokenAvatar image={read.image} symbol={read.symbol} mint={read.mint} size={32} /><span className="truncate text-[18px] font-semibold">${read.symbol.toUpperCase()}</span></span>
+          <VerdictBadge verdict={read.verdict} className="text-[14px]" />
         </div>
-        <p className="mt-6 text-[15px] text-muted-foreground">Selling {money(read.now.saleUsd)} returns an estimated</p>
-        <p className="mt-1 font-display text-[84px] leading-[0.95] font-extrabold tracking-[-0.045em] sm:text-[108px]">{money(read.now.returnUsd)}</p>
-        <p className="mt-2 font-display text-[24px] font-bold text-[var(--dead)]">{haircut(read.now)} haircut</p>
-        {read.check && <CheckNote check={read.check} className="mt-5 max-w-[46ch]" />}
+        <p className="mt-6 text-[17px] text-muted-foreground">Selling <span className="font-semibold text-foreground num">{money(now.saleUsd)}</span> returns an estimated</p>
+        <p className="mt-2 t-money">{money(now.returnUsd)}</p>
+        <p className="mt-4 t-cut text-[var(--dead)]">{haircut(now)} haircut<span className="text-foreground">, {money(now.lossUsd)} does not come back</span></p>
+        <p className="mt-4 max-w-[56ch] t-body"><Marked text={read.why} />{baseline && <span className="num"> Worse than {baseline.better} of {baseline.pools} active pools.</span>}</p>
+        {read.check && <CheckNote check={read.check} className="mt-4 max-w-[58ch]" />}
+        <Button asChild className="mt-6 h-12 px-6 text-[16px]"><Link to={casePath(read)}>Open the case <ArrowRight /></Link></Button>
       </div>
-      <div className="flex min-w-0 flex-col justify-between gap-6">
-        <CaseBars read={read} />
-        <div><p className="text-[14px] leading-snug text-foreground/85"><Marked text={read.why} /></p>
-          <Link to={casePath(read)} className="mt-3 inline-flex min-h-11 items-center gap-2 text-[14px] font-medium text-primary hover:underline">Open the case <ArrowRight className="size-4" /></Link>
-          <p className="mt-1 text-[12.5px] text-muted-foreground num">Read {dateTime(read.asOf)} UTC. Estimate from the pool reserve, before fees.</p></div>
+      <div className="min-w-0">
+        <Coin kept={now.returnUsd! / now.saleUsd} label={money(now.saleUsd)} mark={before?.sale.returnUsd != null ? before.sale.returnUsd / now.saleUsd : null} className="mx-auto w-[min(56vw,220px)] sm:w-[min(100%,400px)]" />
+        <p className="mx-auto mt-1 max-w-[40ch] text-center t-note text-muted-foreground num">{before && `Dashed line: ${money(before.sale.returnUsd)} about ${Math.round(before.hours)}h earlier. `}Read {dateTime(read.asOf)} UTC, before fees.</p>
       </div>
     </article>
-  );
-}
-
-function VerdictCounts({ data }: { data: CasesView }) {
-  return (
-    <dl className="grid grid-cols-2 gap-x-6 gap-y-3">
-      {(['Healthy', 'Draining', 'Dead', 'Unknown'] as const).map((verdict) => (
-        <div key={verdict}><dt><VerdictBadge verdict={verdict} /></dt><dd className="mt-0.5 text-[22px] font-semibold num">{count(data.counts[verdict])}</dd></div>
-      ))}
-    </dl>
   );
 }
 
@@ -51,40 +43,29 @@ export function Cases() {
   const [lead, ...rest] = data.cases;
   const older = data.casesAt && data.meta.asOf && data.casesAt !== data.meta.asOf;
   return (
-    <div className="grid grid-cols-1 gap-14 sm:gap-20">
-      <section className="pt-2 sm:pt-8">
-        <h1 className="max-w-[18ch] text-[clamp(2.4rem,1.4rem+4.2vw,4.75rem)] leading-[0.98] font-extrabold tracking-[-0.04em] text-balance">Can you sell it before the liquidity is gone?</h1>
-        <p className="mt-5 max-w-[52ch] text-[17px] leading-relaxed text-muted-foreground">Pick a Solana token and see what a {money(study?.saleUsd ?? 1000)} sale really returns. The haircut is the part the pool keeps.</p>
-        <div className="mt-7 max-w-[620px]"><TokenSearch inline /></div>
-      </section>
-      <section aria-labelledby="lead-title">
-        <h2 id="lead-title" className="text-[clamp(1.5rem,1.2rem+1.1vw,2.1rem)] leading-tight font-bold tracking-[-0.025em]">How bad can it get?</h2>
-        <p className="mt-2 mb-5 max-w-[62ch] text-[15px] leading-relaxed text-muted-foreground">Real tokens where the same sale lost the most in about {data.hours} hours.
-          {older && <span className="block text-[13px] num">Cases from {dateTime(data.casesAt!)} UTC. The newest snapshot, {dateTime(data.meta.asOf!)} UTC, has no reading about {data.hours} hours before it to compare with.</span>}</p>
-        {lead ? <LeadCase read={lead} /> : <Empty className="min-h-[300px]">No draining or dead pool has a reading six hours earlier yet. Cases appear when one does.</Empty>}
+    <div className="grid grid-cols-1 gap-16 sm:gap-24">
+      <section>
+        <div className="grid items-end gap-x-12 gap-y-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+          <div><h1 className="t-head">How bad can it get?</h1>
+            <p className="mt-4 max-w-[56ch] text-[17px] leading-relaxed text-muted-foreground">Real tokens where the same {money(study?.saleUsd ?? 1000)} sale lost the most in about {data.hours} hours.</p></div>
+          <TokenSearch inline />
+        </div>
+        {older && <p className="mt-4 max-w-[80ch] t-note text-muted-foreground num">Cases from {dateTime(data.casesAt!)} UTC. The newest snapshot, {dateTime(data.meta.asOf!)} UTC, has no reading about {data.hours} hours before it to compare with.</p>}
+        <div className="mt-8">{lead ? <LeadCase read={lead} /> : <Empty className="min-h-[300px]">No draining or dead pool has a reading six hours earlier yet. Cases appear when one does.</Empty>}</div>
+        {rest.length > 0 && <ul id="cases" className="mt-6 scroll-mt-24 divide-y">{rest.map((read) => <CaseRow key={read.mint} read={read} />)}</ul>}
       </section>
       {study && (
-        <section id="baseline" aria-label="What the sale returns in every pool" className="scroll-mt-20">
-          <h2 className="max-w-[30ch] text-[clamp(1.5rem,1.2rem+1.1vw,2.1rem)] leading-tight font-bold tracking-[-0.025em]"><Marked text={study.headline} /></h2>
-          <p className="mt-2 mb-7 max-w-[62ch] text-[15px] leading-relaxed text-muted-foreground"><Marked text={study.body} /></p>
-          <PoolStrip study={study} />
+        <section id="baseline" aria-labelledby="baseline-title" className="scroll-mt-24">
+          <h2 id="baseline-title" className="max-w-[26ch] t-title"><Marked text={study.headline} /></h2>
+          <p className="mt-3 mb-8 max-w-[62ch] text-pretty text-[17px] leading-relaxed text-muted-foreground"><Marked text={study.body} /></p>
+          <PoolField study={study} />
         </section>
       )}
-      {rest.length > 0 && (
-        <section id="cases" className="scroll-mt-20">
-          <h2 className="text-[24px] font-bold tracking-[-0.02em]">More haircuts</h2>
-          <p className="mt-1 text-[13.5px] text-muted-foreground">Draining and dead pools where the same sale lost the most in about {data.hours} hours{data.casesAt && <>, read {dateTime(data.casesAt)} UTC</>}.</p>
-          <ul className="panel mt-4 divide-y overflow-hidden">{rest.map((read) => <CaseRow key={read.mint} read={read} />)}</ul>
-        </section>
+      {controls.length > 0 && (
+        <Section title="Established tokens as a control" note={<>The same {money(study?.saleUsd ?? 1000)} sale, recorded {dateTime(controls[0].recordedAt)} UTC with the same rules.</>}>
+          <dl className="grid grid-cols-4 gap-x-4 gap-y-5 border-t pt-5 lg:grid-cols-8">{controls.map((control) => <div key={control.mint}><dt className="text-[14px] text-muted-foreground">{control.symbol}</dt><dd className="font-display text-[22px] font-bold tracking-tight num">{money(control.sale.returnUsd)}</dd></div>)}</dl>
+        </Section>
       )}
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Section title="Every token in the snapshot" note="Three verdicts, plus tokens with too little data to judge."><VerdictCounts data={data} /></Section>
-        {controls.length > 0 && (
-          <Section title="Established tokens as a control" note={<>The same {money(study?.saleUsd ?? 1000)} sale, recorded {dateTime(controls[0].recordedAt)} UTC with the same rules.</>}>
-            <dl className="grid grid-cols-4 gap-x-4 gap-y-3">{controls.map((control) => <div key={control.mint}><dt className="text-[13px] text-muted-foreground">{control.symbol}</dt><dd className="text-[17px] font-semibold num">{money(control.sale.returnUsd)}</dd></div>)}</dl>
-          </Section>
-        )}
-      </div>
     </div>
   );
 }

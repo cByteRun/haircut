@@ -29,7 +29,7 @@ Check it yourself: [every sale with its transaction](validation/sales/compared.c
 | Open | Your question | What you see |
 | --- | --- | --- |
 | **Explore Cases** | How bad can it get? | Real tokens where the same $1,000 sale lost the most in six hours |
-| **Token Case** | What if I sell this one? | $1,000 of DOOM returned $867, a 13% haircut. Move **Your position** to $5,000: $2,835, a 43% haircut. A dot chart shows the real sales behind the estimate. The transactions are linked below |
+| **Token Case** | What if I sell this one? | $1,000 of DOOM returned $867, a 13% haircut. Move **You sell** to $5,000: $2,835, a 43% haircut. A dot chart shows the real sales behind the estimate. The transactions are linked below |
 | **Wallet Exposure** | What is my wallet worth in cash? | Press **Try an example wallet**: dollars back for each position |
 | **How it works** | Why believe it? | The formula and both checks, with their misses |
 
