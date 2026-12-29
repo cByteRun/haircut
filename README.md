@@ -2,59 +2,62 @@
   <img src="web/public/assets/haircut-mark.svg" width="84" height="84" alt="Haircut logo: a coin with a slice cut off">
   <h1>Haircut</h1>
   <p><strong>Can you sell it before the liquidity is gone?</strong></p>
-  <p>Pick a Solana token and see what a $1,000 sale really returns.</p>
-  <p><a href="#three-minute-route">Three-minute route</a> · <a href="#run-it">Run it</a> · <a href="docs/CONCEPT.md">Concept</a> · <a href="docs/ARCHITECTURE.md">Architecture</a> · <a href="https://www.coingecko.com/en/api">Powered by CoinGecko API</a></p>
+  <p>Before you sell a Solana token, see how many dollars really come back.</p>
+  <p><a href="https://haircut-phi.vercel.app">Open the app</a> · <a href="docs/ACCURACY.md">Accuracy</a> · <a href="docs/ARCHITECTURE.md">Architecture</a> · <a href="https://www.coingecko.com/en/api">Powered by CoinGecko API</a></p>
 </div>
 
-![Landing page after a guess: the coin is cut, a $1,000 sale of BALL returns an estimated $627, a 37% haircut](docs/screenshots/landing.png)
+![Landing page after a guess: the coin is cut, a $1,000 sale of ELON returns an estimated $467, a 53% haircut](docs/screenshots/landing.png)
 
-## The problem
+The price on a chart holds only for a tiny sale. A real one moves its own pool, and the part that does not come back is the **haircut**. Haircut estimates it before you sell, from the pool reserve that CoinGecko reports.
 
-The price of a long-tail token holds only for a tiny sale. A real one moves its own pool, and a pool can drain while the chart still looks calm. The **haircut** is the part of the sale that does not come back.
+**The hypothesis:** that estimate is close enough to rely on. The product shows the number, and the repository shows how far it holds.
 
-We sold a hypothetical $1,000 into all 171 constant-product pools of one Solana snapshot (2026-12-27 19:49 UTC):
+## Why you can trust the number
 
-| Pools | Median return | Median haircut | Return less than half |
-| --- | ---: | ---: | ---: |
-| 78 active | **$950** | 5% | 4 |
-| 93 dead (Zombie, or no trades in 24h) | **$1** | over 99% | 76 |
+| Check | Result |
+| --- | --- |
+| **Real sales** | In 1,451 of 1,457 executed PumpSwap sales the estimate was within 3 percentage points of what the pool paid, before fees |
+| **Large haircuts** | In 169 of 183 trading PumpSwap pools with a haircut of 20% or more, the reserves on Solana give the same answer within 3 points |
+| **Later sales** | A test on sales made after the formula was fixed is running. Its [rules](validation/forward/plan.json) were written first |
 
-Eight established tokens, from JUP to ORCA, return $989 to $1,000 under the same rules. These are estimates from the reported pool reserve, before fees. Active pools hold at least $1,000 by rule, so part of the gap comes from the definition. [The rules](docs/ARCHITECTURE.md#the-rules)
+**Where it is weak.** Almost all of those sales had a haircut below 5%, and only 2 had 20% or more. They are from one day and one DEX. A pool without trades for a day can have an outdated reserve. The seller also pays a fee, 1.0% of the payout at the median.
 
-## What it does
+Check it yourself: [every sale with its transaction](validation/sales/compared.csv), or [one sale worked out by hand](docs/ACCURACY.md#check-one-yourself).
 
-| Screen | Your question | The answer |
+## See it in two minutes
+
+| Open | Your question | What you see |
 | --- | --- | --- |
-| **Landing** (`/`) | Can you guess what comes back? | A bet on five real tokens, the reason for the loss in one pool, and all pools of the study as cut coins |
-| **Explore Cases** | How bad can it get? | Real tokens where the same sale lost the most in six hours |
-| **Token Case** | What if I sell this one? | Dollars back and the haircut, now and six hours ago, its rank among active pools, and the transactions behind it |
-| **Wallet Exposure** | What is my wallet worth in cash? | Dollars back for every position, read-only |
+| **Explore Cases** | How bad can it get? | Real tokens where the same $1,000 sale lost the most in six hours |
+| **Token Case** | What if I sell this one? | $1,000 of DOOM returned $867, a 13% haircut. Type 5000 into **Your position**: $2,835, a 43% haircut. The transactions are linked below |
+| **Wallet Exposure** | What is my wallet worth in cash? | Press **Try an example wallet**: dollars back for each position |
+| **How it works** | Why believe it? | The formula and both checks, with their misses |
 
-Each token gets one of three verdicts: **Healthy**, **Draining / Trap** or **Dead / Zombie**. When the data is missing, the screen says so instead of guessing.
-
-## Three-minute route
-
-| | Do this | What you see |
-| --- | --- | --- |
-| 1 | Look at the card below | One finding, ready for X, with its time and CoinGecko attribution |
-| 2 | Open **Explore Cases** and pick a case | For $DOOM the sale returns $857, a 14% haircut. Six hours earlier it was $902. 58 of 63 active pools return more |
-| 3 | Type 5000 into **Your position** | What a larger sale returns. The $DOOM pool pays $2,731, a 45% haircut |
-| 4 | Open a transaction | The trade on Solscan |
-| 5 | Open **Wallet Exposure** and press **Try the busiest $DOOM wallet** | Dollars back for each of its positions |
-
-![Share card: DOOM, 14% haircut. Selling $1,000 returns $857, against $902 six hours earlier and a median of $976 in active pools](docs/screenshots/case-card.png)
+Tokens change with every snapshot, so each figure carries its time. When an input is missing, the screen says unavailable instead of guessing. Nothing here predicts a price.
 
 | Explore Cases | Token Case | Wallet Exposure |
 | --- | --- | --- |
-| ![Explore Cases: a $1,000 sale of BALL returns $627, a 37% haircut](docs/screenshots/explore-cases.png) | ![Token Case for DOOM with the sale return, the baseline and a position calculator](docs/screenshots/token-case.png) | ![Wallet Exposure with the total a wallet would return and each position's verdict](docs/screenshots/wallet-exposure.png) |
+| ![Explore Cases: a $1,000 sale of ELON returns $467, a 53% haircut](docs/screenshots/explore-cases.png) | ![Token Case for DOOM with the sale return, the baseline and a position calculator](docs/screenshots/token-case.png) | ![Wallet Exposure with the total a wallet would return and each position's verdict](docs/screenshots/wallet-exposure.png) |
 
-## Why you can trust it
+## How CoinGecko API is used
 
-- **Every number is an estimate you can check.** The [formula](docs/ARCHITECTURE.md#sale-and-haircut) is one line, each case links its transactions, and [what was not checked](docs/ARCHITECTURE.md#what-is-checked) is written down.
-- **The key stays on the server.** Every CoinGecko call goes through one paced, cached client.
-- **Your wallet leaks nothing.** Only the public address is read. It is never logged, stored, returned or put in a URL, and nothing is signed.
+CoinGecko supplies every market number in the product. `{solana}` is `/onchain/networks/solana`.
 
-The verdict describes the pool now. It does not predict the price.
+| Endpoint | What it gives the reader |
+| --- | --- |
+| `{solana}/pools/multi/{pools}` | **The reserve, which decides the haircut**, read again each snapshot, so a drain is visible |
+| `{solana}/trending_pools`, `new_pools`, `/onchain/pools/megafilter` | The tokens each snapshot covers |
+| `{solana}/pools/{pool}/trades`, `/liquidity_events` | The transactions behind a case |
+| `/onchain/wallets/{address}/balances` | The positions Wallet Exposure sells |
+
+Token pages, holders and images come from CoinGecko too. [From CoinGecko to the screen](docs/ARCHITECTURE.md#from-coingecko-to-the-screen) follows each number through the code.
+
+## How Solana is used
+
+- **Proof.** The estimate is checked against executed PumpSwap sales and against the reserves in pool accounts on Solana.
+- **Pools.** The formula follows the pool type, and on PumpSwap it counts the program's [virtual reserve](docs/ACCURACY.md#the-virtual-reserve).
+- **Transactions.** Every trade behind a case opens on Solscan.
+- **Wallets.** Phantom, Solflare and Backpack share only the public address. Nothing is signed or stored.
 
 ## Run it
 
@@ -66,36 +69,17 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open `http://localhost:5173`. Add a CoinGecko Analyst key as `COINGECKO_API` in `.env` for the full data. A free Demo key as `COINGECKO_DEMO_API` is enough for snapshots. Without a key the app uses the slower public GeckoTerminal API, and Wallet Exposure is unavailable. The first snapshot takes a few minutes, and cases need a second one about six hours later.
+Open `http://localhost:5173`. The first snapshot takes a few minutes, and cases need a second one about six hours later.
 
-There is no database: snapshots are compressed JSON files in `data/store`, and a deployment carries them with it ([Storage](docs/ARCHITECTURE.md#storage)).
-
-`pnpm test` and `pnpm typecheck` check the code.
-
-## How CoinGecko API is used
-
-CoinGecko supplies every market number in the product. `{solana}` is `/onchain/networks/solana`.
-
-| Endpoint | What it gives the reader |
+| Key in `.env` | What works |
 | --- | --- |
-| `{solana}/trending_pools`, `new_pools`, `/onchain/pools/megafilter` | The tokens each snapshot covers |
-| `{solana}/pools/multi/{pools}` | Reserve, price and volume again each snapshot, so a drain is visible |
-| `{solana}/tokens/{mint}`, `/pools` | A missing image, and the main pool of a token outside the snapshot |
-| `{solana}/pools/{pool}/trades/range`, `/trades` | Who traded, with transaction hashes |
-| `{solana}/pools/{pool}/liquidity_events` | Liquidity added and removed |
-| `{solana}/tokens/{mint}/top_holders`, `/holders_chart` | Whether a busy wallet still holds, and holder growth |
-| `/onchain/wallets/{address}/balances` | Wallet positions |
+| `COINGECKO_API`, Analyst | Everything |
+| `COINGECKO_DEMO_API`, free | Snapshots, cases and the formula. No Wallet Exposure |
+| None | The same from the slower public GeckoTerminal API |
 
-Cache times and limits are in [Architecture](docs/ARCHITECTURE.md#coingecko-api-and-caching).
-
-## How Solana is used
-
-- **Pools and tokens.** Every case is a Solana mint and its main pool on PumpSwap, Raydium, Orca, Meteora or another DEX. The sale formula follows the pool type.
-- **Wallets.** Phantom, Solflare and Backpack connect through the Wallet Standard and share only the public address. A pasted address works too.
-- **Transactions.** Trades and liquidity events open on Solscan by signature.
-- **Metadata.** Missing token images are read from Token-2022 or Metaplex accounts over Solana RPC.
+`pnpm test` also rebuilds the published numbers from their data.
 
 ## Documents
 
-- [Concept](docs/CONCEPT.md): the problem, the value, the path, the promises and [where Haircut comes from](docs/CONCEPT.md#where-it-comes-from).
-- [Architecture](docs/ARCHITECTURE.md): how it works, the [file map](docs/ARCHITECTURE.md#file-map), the rules, the API and security.
+- [Accuracy](docs/ACCURACY.md): the formula, the checks and where the number fails.
+- [Architecture](docs/ARCHITECTURE.md): each number from the API to its test, and the file map.

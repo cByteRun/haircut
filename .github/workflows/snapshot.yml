@@ -4,7 +4,9 @@
 # VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID.
 # The release starts with `gh release create store` and `pnpm store:push` from a machine that has data/store.
 #
-# Budget, docs/ARCHITECTURE.md#budget. GitHub starts about one in six of these schedules, so the job asks often and takes a
+# Budget. A snapshot is about 95 CoinGecko requests with an Analyst key and at most 25 with a free Demo key, so a month stays
+# inside both quotas. In the Vercel project set Deployment Retention to 7 days: every deployment keeps a copy of the store.
+# GitHub starts about one in six of these schedules, so the job asks often and takes a
 # snapshot when the last attempt is at least 300 minutes old: at most 149 in 31 days. A failed attempt counts, so an outage
 # is not retried at every start. 300 is `collection.everyMinutes` in shared/methodology.ts.
 # A private repository has $12 of free runner time a month. 1,488 one-minute checks on the small runner ($0.002) and 149

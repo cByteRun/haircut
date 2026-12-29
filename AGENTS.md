@@ -1,34 +1,51 @@
 # Haircut repository instructions
 
-**Haircut shows what a Solana token really sells for.** The question is: *can you sell it before the liquidity is gone?* [Concept](docs/CONCEPT.md) owns the question, the users and the scope. Before adding anything, ask whether it helps a holder see what a sale returns. If not, leave it out.
+**The hypothesis:** before a sale, Haircut can tell how many dollars come back, close enough to rely on. It is the product's one feature, and [Accuracy](docs/ACCURACY.md) is its proof.
 
-## Scope
+Before adding anything, say how it helps a reader **see** that number or **trust** it. If it does neither, leave it out.
 
-- Three tabs, Explore Cases, Token Case and Wallet Exposure, one landing page that explains the problem, and one method page. No sidebar, feed or screener. Research belongs in Token Pulse.
-- Every screen answers in dollars for a stated sale, with the haircut in percent.
-- Label every sale figure as an estimate. Name the real number of pools in a baseline. Show unavailable when an input is missing, never zero or a guess.
+## Rules that keep the number honest
+
+- Answer in dollars for a stated sale, with the haircut in percent. Call every sale figure an estimate.
+- Missing input means unavailable, never zero or a guess. Name the real number of pools in a comparison.
+- Say how far a figure was checked, and publish the misses with the hits.
+- Write the rules of a check before its data is seen. Do not change them after, and publish the result either way.
 - Do not predict, advise, or infer wallet roles, intent or manipulation.
-- Wallet Exposure is read-only. The address travels in a POST body and is never logged, stored, returned or put in a URL.
-- Real CoinGecko data only. Every CoinGecko call goes through `server/coingecko.ts`.
+- Real CoinGecko data only, through `server/coingecko.ts`.
+- A wallet address travels in a POST body and is never logged, stored, returned or put in a URL.
+
+The screens are Landing, Explore Cases, Token Case, Wallet Exposure and How it works. Do not add another.
+
+## Changing the formula or a rule
+
+1. Change the value in `shared/methodology.ts`, where every parameter lives with its meaning, and raise the version there and in Accuracy.
+2. Recompute with `node scripts/sales-accuracy.ts --write` and `node scripts/pool-accuracy.ts --write`.
+3. Run `pnpm validate:replay --write` and read which frozen cases moved.
+4. Update the numbers in Accuracy and the README. `pnpm test` fails when they differ from the data.
+
+**Fixed files.** Until `validation/forward/result.json` exists, do not edit the files hashed in `validation/forward/plan.json`: a check is running on them.
 
 ## Development
 
-Node.js 24 and pnpm 11.25.0. `pnpm install --frozen-lockfile`, then `pnpm dev`. Before finishing, run `pnpm typecheck`, `pnpm test` and `pnpm build`, and look at the changed screen at 390 and 1440 px. Keep credentials in `.env`. Keep `data/` out of Git.
+Node.js 24 and pnpm 11.25.0. `pnpm install --frozen-lockfile`, then `pnpm dev`. Before finishing, run `pnpm typecheck`, `pnpm test` and `pnpm build`, and look at the changed screen at 390 and 1440 px. Keep credentials in `.env` and `data/` out of Git.
 
-**Snapshot store.** `data/store` holds compressed JSON files, described in [Architecture](docs/ARCHITECTURE.md#storage). Any process may read it, one writes at a time. Never edit its files by hand and never delete the lock of a live process. To try a change on real data, copy the directory and pass `STORE_DIR=<copy>`.
+`data/store` holds the snapshots, described in [format.ts](server/storage/format.ts). Never edit its files by hand and never delete the lock of a live process. To try a change on real data, copy the directory and pass `STORE_DIR=<copy>`.
+
+Before the release that brings v0.15 to the site, run `node --env-file-if-exists=.env scripts/sol-price.ts`: snapshots taken by the older code hold no price of SOL.
+
+## What to commit
+
+- **Commit** code, tests, the two documents, and evidence that a test or a published number reads from `validation/`.
+- **Keep local:** research, briefs and drafts (`ТЗ/`, `research/`, `notes/`), video and renders (`video/`, `out/`), agent settings, `data/` and `.env`. A raw export stays local too; commit only the rows a check needs.
+- Look at `git status` and at the size of new files before a commit. Anything over 1 MB needs a reason in the commit message.
+- One commit is one topic. Do not push, merge or deploy unless asked.
 
 ## Documents
 
-Two documents in `docs/`, and no others. A new fact goes into one of the files below, or into a comment next to the code.
-
-| Document | Owns | Update when |
+| Document | Answers | Update when |
 | --- | --- | --- |
-| [README](README.md) | Problem, route, setup, integrations | A screen or a command changes |
-| [Concept](docs/CONCEPT.md) | Question, value, path, promises, look | The scope or the look changes |
-| [Architecture](docs/ARCHITECTURE.md) | File map, rules, API, security, storage, checks | A file, a rule, a route, a table or a limit changes |
+| [README](README.md) | What is it, and why believe it? | A screen, a command or a check changes |
+| [Accuracy](docs/ACCURACY.md) | How is the number made, how was it checked, where does it fail? | The formula, a check or its numbers change |
+| [Architecture](docs/ARCHITECTURE.md) | Where does each number come from, and in which file? | A folder, a route or the path of a number changes |
 
-- **File map.** Add, move or remove a source file and its row in the same change. Name a test only when it reads that file.
-- **Rules.** Values live in `shared/methodology.ts` with their meaning. Raise the version there and in Architecture when results move.
-- **Wording.** Findings are written only in `server/copy/templates.ts`.
-
-Write in English, in plain words. Describe what the code does now. `pnpm test` checks the file map, the version and every link. Keep the README headings `How CoinGecko API is used` and `How Solana is used`.
+No other documents. Everything else is a comment next to the code. Findings are worded only in `server/copy/templates.ts`. Write in plain English and describe what the code does now. Keep the README headings `How CoinGecko API is used` and `How Solana is used`.
