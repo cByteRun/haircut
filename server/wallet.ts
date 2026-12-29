@@ -10,7 +10,7 @@ import { say, slot, type Slots } from './copy/render.ts';
 import { baselineReturns, exitCase } from './lifecycle/exit-cost.ts';
 import { liquidityFlow } from './lifecycle/liquidity.ts';
 import { latestSnapshot, meta, observationsNear } from './store.ts';
-import { liveRow, NotFound } from './views/case.ts';
+import { currentRow, liveRow, NotFound } from './views/case.ts';
 import { rowsWithFlow } from './views/cases.ts';
 
 /**
@@ -173,10 +173,11 @@ export async function walletExposure(address: string): Promise<WalletExposure> {
   const found = new Map<string, Found>();
   const live: string[] = [];
   for (const { mint } of picked.toCheck) {
-    const row = observed.get(mint);
-    if (row) { found.set(mint, { row, source: 'snapshot', flow: read.flows.get(mint) }); continue; }
+    const stored = observed.get(mint);
+    const current = stored && await currentRow(mint, stored);
+    if (current && !current.live) { found.set(mint, { row: current.row, source: 'snapshot', flow: read.flows.get(mint) }); continue; }
     try {
-      found.set(mint, { row: await liveRow(mint), source: 'live' });
+      found.set(mint, { row: current?.row ?? await liveRow(mint), source: 'live' });
       live.push(mint);
     } catch (error) {
       if (!(error instanceof NotFound)) throw error;

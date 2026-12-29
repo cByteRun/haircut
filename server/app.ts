@@ -91,7 +91,8 @@ app.get('/api/tokens/:mint', async (c) => {
   const { id, snapshot } = selection(c);
   const view = await cachedCase(id, snapshot);
   // A past snapshot with all its trades read does not change again. A live case is as fresh as its fifteen-minute trade read.
-  const fixed = view.archived && !!view.who.window?.complete;
+  // Without a chosen snapshot an old reading only stands in until CoinGecko answers, so it is not kept.
+  const fixed = snapshot !== undefined && view.archived && !!view.who.window?.complete;
   keep(c, 'private, no-cache', fixed ? week : 900);
   return json(c, view);
 });

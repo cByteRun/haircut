@@ -51,6 +51,16 @@ export async function liveRow(mint: string): Promise<TokenRow> {
   return row;
 }
 
+/**
+ * The token's row now. A snapshot follows the pool it first saw, which can be a dust pool beside the real market, so a
+ * stored pool under `minLifecycleReserve` stands for the token only when a live read names no other main pool.
+ */
+export async function currentRow(mint: string, stored?: TokenRow): Promise<{ row: TokenRow; live: boolean } | null> {
+  if (stored && (stored.metrics.reserveUsd ?? 0) >= methodology.minLifecycleReserve) return { row: stored, live: false };
+  const now = await optionalEvidence<TokenRow | null>(liveRow(mint), null);
+  return now && now.pool !== stored?.pool ? { row: now, live: true } : stored ? { row: stored, live: false } : null;
+}
+
 const caseToken = ({ mint, pool, symbol, name, image, state, score, signals, metrics }: TokenRow): CaseToken => ({
   mint, pool, symbol, name, image, state, score, signals: signals.map(({ key, hit, evidence }) => ({ key, hit, evidence })),
   metrics: { reserveUsd: metrics.reserveUsd, volume: { h24: metrics.volume.h24 } },
@@ -106,6 +116,8 @@ function liquidityEvents(response: { data?: { attributes: any }[] } | null, hist
   for (let index = 1; index < history.length; index++) {
     const before = history[index - 1].metrics.reserveUsd;
     const after = history[index].metrics.reserveUsd;
+    // Two pools of one token hold different reserves: that is not a change.
+    if (history[index - 1].metrics.pool !== history[index].metrics.pool) continue;
     if (!before || after == null || Math.abs(after / before - 1) < methodology.liquidityEvent) continue;
     events.push({ at: history[index].asOf.toISOString(), kind: after > before ? 'add' : 'remove', usd: after - before, after, source: 'snapshots', tx: null });
   }
@@ -145,13 +157,22 @@ export async function tokenCase(mint: string, snapshotId?: number): Promise<Toke
   }
   let rows = snapshot ? await rowsOf(snapshot.id) : [];
   let observed: TokenRow | undefined = rows.find((row) => row.mint === mint);
-  if (!observed) {
-    if (snapshotId !== undefined) throw new NotFound('Token is not in that snapshot.');
-    snapshot = await latestTokenSnapshot(mint);
-    rows = snapshot ? await rowsOf(snapshot.id) : [];
-    observed = rows.find((row) => row.mint === mint);
+  let live: TokenRow | undefined;
+  if (snapshotId !== undefined) {
+    if (!observed) throw new NotFound('Token is not in that snapshot.');
+  } else {
+    const current = await currentRow(mint, observed);
+    if (current?.live) live = current.row;
+    else if (!observed) {
+      // CoinGecko did not answer in time: show the last stored reading under its own date, or wait for the live one.
+      const last = await latestTokenSnapshot(mint);
+      const lastRows = last ? await rowsOf(last.id) : [];
+      observed = lastRows.find((row) => row.mint === mint);
+      if (observed) { snapshot = last; rows = lastRows; } else live = await liveRow(mint);
+    }
+    if (live) { snapshot = null; rows = []; observed = undefined; }
   }
-  const token = observed ?? await liveRow(mint);
+  const token = (live ?? observed)!;
   const until = snapshot?.asOf ?? new Date();
   const asOf = until.toISOString();
   const archived = !!observed && snapshot?.id !== newest?.id;
@@ -164,7 +185,8 @@ export async function tokenCase(mint: string, snapshotId?: number): Promise<Toke
     pro && !archived ? optionalEvidence(cg(`${solana}/tokens/${mint}/top_holders`, { holders: 10 }, 3600000), null) as Promise<any> : null,
     pro && !archived ? optionalEvidence(cg(`${solana}/pools/${token.pool}/liquidity_events`, {}, 30 * 60000), null) as Promise<any> : null,
   ]);
-  const history = (await readingsOf(stored)).filter((row) => row.asOf <= until);
+  // A live read is compared only with readings of the same pool.
+  const history = (await readingsOf(stored)).filter((row) => row.asOf <= until && (!live || row.metrics.pool === token.pool));
 
   // Liquidity Flow: the stored reading nearest `liquidityFlow.hours` before this one.
   const target = until.getTime() - methodology.liquidityFlow.hours * 3600000;
@@ -193,7 +215,7 @@ export async function tokenCase(mint: string, snapshotId?: number): Promise<Toke
     timeline: [
       ...(token.poolCreatedAt ? [{ state: 'Launch' as const, at: token.poolCreatedAt }] : []),
       // Every reading where the state changed is a move.
-      ...(first ? history.filter((row, index) => row.state !== history[index - 1]?.state).map((row) => ({ state: row.state, at: row.asOf.toISOString() })) : [{ state: token.state, at: asOf }]),
+      ...(first && !live ? history.filter((row, index) => row.state !== history[index - 1]?.state).map((row) => ({ state: row.state, at: row.asOf.toISOString() })) : [{ state: token.state, at: asOf }]),
     ].slice(-timelineSteps),
     liquidity, liquiditySource: liquidityRead ? 'coingecko' : 'snapshots',
     evidence: evidenceOf(liquidity.filter((event) => Date.parse(event.at) >= until.getTime() - methodology.tradeWindow.hours * 3600000), trades, seed),

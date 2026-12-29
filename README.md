@@ -46,6 +46,7 @@ CoinGecko supplies every market number in the product. `{solana}` is `/onchain/n
 | Endpoint | What it gives the reader |
 | --- | --- |
 | `{solana}/pools/multi/{pools}` | **The reserve, which decides the haircut**, read again each snapshot, so a drain is visible |
+| `{solana}/tokens/{mint}/pools` | The main pool of a token now, when the newest snapshot does not hold it or follows a pool under $1,000 |
 | `{solana}/trending_pools`, `new_pools`, `/onchain/pools/megafilter` | The tokens each snapshot covers |
 | `{solana}/pools/{pool}/trades`, `/liquidity_events` | The transactions behind a case |
 | `/onchain/wallets/{address}/balances` | The positions Wallet Exposure sells |
