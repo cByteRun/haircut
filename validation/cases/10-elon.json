@@ -2348,7 +2348,7 @@
     }
   },
   "expected": {
-    "methodology": "v0.14",
+    "methodology": "v0.15",
     "state": "Zombie",
     "code": "STATE_ZOMBIE",
     "score": 3,
@@ -2361,11 +2361,11 @@
     ],
     "exit": {
       "verdict": "Dead",
-      "returnUsd": 635.84,
-      "beforeUsd": 711.23,
-      "headline": "Selling $1,000 of $ELON returns $636. 6h earlier it returned $711.",
+      "returnUsd": 692.04,
+      "beforeUsd": 747.95,
+      "headline": "Selling $1,000 of $ELON returns $692. 6h earlier it returned $748.",
       "why": "Dead: it still trades, but 3 of 5 Zombie signals fire.",
-      "caveat": "Estimate from the main pool reserve. Swap fees and routes through other pools are not included."
+      "caveat": "Estimate from the main pool reserve, before swap fees. The median fee was 1.0% of the payout in 5,950 executed PumpSwap sales, so the seller gets less than shown. Routes through other pools are not included."
     },
     "liquidity": {
       "level": "Outflow",

@@ -1,0 +1,202 @@
+{
+  "readAt": "2026-12-29T16:20:46.882Z",
+  "methodology": "v0.15",
+  "plan": {
+    "saleUsd": 1000,
+    "from": 0.2,
+    "minPools": 30,
+    "share": 0.9,
+    "within": 0.03
+  },
+  "solUsd": 59.48584506984478,
+  "marketUsd": 59.52626,
+  "picked": 1365,
+  "read": 1065,
+  "estimated": 1051,
+  "groups": [
+    {
+      "dex": "pumpswap",
+      "traded": true,
+      "large": {
+        "pools": 183,
+        "within": 169,
+        "median": -0.000096
+      },
+      "byHaircut": [
+        {
+          "from": 0,
+          "to": 0.05,
+          "pools": 9,
+          "within": 9,
+          "median": 0.000013
+        },
+        {
+          "from": 0.05,
+          "to": 0.2,
+          "pools": 26,
+          "within": 25,
+          "median": -0.000023
+        },
+        {
+          "from": 0.2,
+          "to": 0.5,
+          "pools": 108,
+          "within": 103,
+          "median": 0.000042
+        },
+        {
+          "from": 0.5,
+          "to": 0.9,
+          "pools": 64,
+          "within": 56,
+          "median": -0.000096
+        },
+        {
+          "from": 0.9,
+          "to": 1,
+          "pools": 11,
+          "within": 10,
+          "median": -0.0024
+        }
+      ]
+    },
+    {
+      "dex": "pumpswap",
+      "traded": false,
+      "large": {
+        "pools": 610,
+        "within": 519,
+        "median": 0
+      },
+      "byHaircut": [
+        {
+          "from": 0,
+          "to": 0.05,
+          "pools": 11,
+          "within": 0,
+          "median": 0.985941
+        },
+        {
+          "from": 0.05,
+          "to": 0.2,
+          "pools": 49,
+          "within": 2,
+          "median": 0.877007
+        },
+        {
+          "from": 0.2,
+          "to": 0.5,
+          "pools": 82,
+          "within": 67,
+          "median": -0.000191
+        },
+        {
+          "from": 0.5,
+          "to": 0.9,
+          "pools": 123,
+          "within": 92,
+          "median": 0.006524
+        },
+        {
+          "from": 0.9,
+          "to": 1,
+          "pools": 405,
+          "within": 360,
+          "median": 0
+        }
+      ]
+    },
+    {
+      "dex": "raydium",
+      "traded": true,
+      "large": {
+        "pools": 23,
+        "within": 23,
+        "median": 0.000611
+      },
+      "byHaircut": [
+        {
+          "from": 0,
+          "to": 0.05,
+          "pools": 35,
+          "within": 35,
+          "median": 0
+        },
+        {
+          "from": 0.05,
+          "to": 0.2,
+          "pools": 10,
+          "within": 10,
+          "median": 0.000084
+        },
+        {
+          "from": 0.2,
+          "to": 0.5,
+          "pools": 13,
+          "within": 13,
+          "median": -0.000477
+        },
+        {
+          "from": 0.5,
+          "to": 0.9,
+          "pools": 5,
+          "within": 5,
+          "median": 0.000611
+        },
+        {
+          "from": 0.9,
+          "to": 1,
+          "pools": 5,
+          "within": 5,
+          "median": 0.001432
+        }
+      ]
+    },
+    {
+      "dex": "raydium",
+      "traded": false,
+      "large": {
+        "pools": 89,
+        "within": 76,
+        "median": 0.000112
+      },
+      "byHaircut": [
+        {
+          "from": 0,
+          "to": 0.05,
+          "pools": 0,
+          "within": 0,
+          "median": null
+        },
+        {
+          "from": 0.05,
+          "to": 0.2,
+          "pools": 6,
+          "within": 0,
+          "median": 0.89186
+        },
+        {
+          "from": 0.2,
+          "to": 0.5,
+          "pools": 13,
+          "within": 13,
+          "median": -0.000463
+        },
+        {
+          "from": 0.5,
+          "to": 0.9,
+          "pools": 13,
+          "within": 4,
+          "median": 0.200617
+        },
+        {
+          "from": 0.9,
+          "to": 1,
+          "pools": 63,
+          "within": 59,
+          "median": 0.000049
+        }
+      ]
+    }
+  ]
+}

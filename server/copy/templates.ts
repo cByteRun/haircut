@@ -1,9 +1,9 @@
 /**
- * Template registry: the only place where analytical wording lives. See docs/ARCHITECTURE.md#text-and-cards.
+ * Template registry: the only place where analytical wording lives.
  * Every `{{slot}}` must be present for a variant to qualify. Numbers in text come only from slots.
  */
 export type Context =
-  | 'autopsy_evidence' | 'autopsy_strip' | 'autopsy_traders' | 'exit_case'
+  | 'case_evidence' | 'case_strip' | 'case_traders' | 'exit_case'
   | 'exit_study' | 'golden_fail' | 'liquidity_flow' | 'liquidity_tag' | 'notice' | 'signal' | 'state_reason' | 'state_short'
   | 'wallet' | 'x_post';
 
@@ -17,13 +17,13 @@ const t = (code: string, context: Context, ...variants: (string | { text: string
   ({ code, context, variants: variants.map((variant) => (typeof variant === 'string' ? { text: variant } : variant)) });
 
 export const templates: Template[] = [
-  // Exit cost of one token and its verdict, docs/ARCHITECTURE.md#sale-and-haircut.
+  // Exit cost of one token and its verdict, docs/ACCURACY.md#the-formula.
   t('EXIT_CASE_FELL', 'exit_case', 'Selling {{sale_usd}} of {{ticker}} returns {{now}}. {{hours}} earlier it returned {{before}}.'),
   t('EXIT_CASE_ROSE', 'exit_case', 'Selling {{sale_usd}} of {{ticker}} returns {{now}}, up from {{before}} {{hours}} earlier.'),
   t('EXIT_CASE_FLAT', 'exit_case', 'Selling {{sale_usd}} of {{ticker}} returns {{now}}, the same as {{hours}} earlier.'),
   t('EXIT_CASE_NOW', 'exit_case', 'Selling {{sale_usd}} of {{ticker}} returns {{now}} and moves the price down {{drop}}.'),
   t('EXIT_CASE_CURVE', 'exit_case', '{{ticker}} still trades on a launch curve, so a {{sale_usd}} sale cannot be read from its reserve.'),
-  t('EXIT_CASE_NONE', 'exit_case', 'The pool reserve of {{ticker}} is unavailable, so a {{sale_usd}} sale cannot be estimated.'),
+  t('EXIT_CASE_NONE', 'exit_case', 'The reserve that sets the price of {{ticker}} is unavailable, so a {{sale_usd}} sale cannot be estimated.'),
   t('VERDICT_ZOMBIE', 'exit_case', 'Dead: it still trades, but {{score}} of {{signals_total}} Zombie signals fire.'),
   t('VERDICT_DORMANT', 'exit_case', 'Dead: the pool recorded no trades in 24h.'),
   t('VERDICT_LP_REMOVED', 'exit_case', 'Draining: pool depth fell {{depth}} in {{hours}}, beyond what the price explains.'),
@@ -35,20 +35,27 @@ export const templates: Template[] = [
   t('VERDICT_HEALTHY_CURVE', 'exit_case', 'Healthy: the token trades and its launch curve is not draining.'),
   t('VERDICT_UNKNOWN', 'exit_case', 'No verdict: {{reason}}'),
   t('EXIT_BASELINE', 'exit_case', '{{better}} of {{pools}} active Solana pools return more. Their median is {{median}}.'),
-  t('EXIT_LIMIT_EXACT', 'exit_case', 'Estimate from the main pool reserve. Swap fees and routes through other pools are not included.'),
+  t('EXIT_LIMIT_EXACT', 'exit_case', 'Estimate from the main pool reserve, before swap fees, so the seller gets less than shown. Routes through other pools are not included.'),
+  t('EXIT_LIMIT_PUMPSWAP', 'exit_case', 'Estimate from the main pool reserve, before swap fees. The median fee was {{fee}} of the payout in {{fee_sales}} executed PumpSwap sales, so the seller gets less than shown. Routes through other pools are not included.'),
   t('EXIT_LIMIT_ROUGH', 'exit_case', 'Rough estimate: this pool is not constant-product, so its liquidity near the price can differ from its reserve.'),
   t('EXIT_LIMIT_NONE', 'exit_case', 'Shown as unavailable instead of zero.'),
+  t('EXIT_CHECK_CHECKED', 'exit_case', 'In {{check_within}} of {{check_sales}} executed sales with an estimated haircut {{check_range}}, the pool paid within {{check_points}} of the estimate.'),
+  t('EXIT_CHECK_FEW', 'exit_case', 'Only {{check_sales}} of {{check_all}} executed sales had an estimated haircut {{check_range}}. In {{check_within}} of them the pool paid within {{check_points}} of the estimate.'),
+  t('EXIT_CHECK_POOLS', 'exit_case', 'In {{pool_within}} of {{pool_n}} trading PumpSwap pools with such a haircut, the reserves on chain would pay within {{check_points}} of it.'),
+  t('EXIT_CHECK_NONE', 'exit_case', 'Executed sales were compared on PumpSwap only, so this pool has no such check.'),
+  t('EXIT_CHECK_SIZE', 'exit_case', 'Executed sales of {{check_size}} were compared, so this size has no such check.'),
   // The study on the first screen.
   t('EXIT_STUDY_HEADLINE', 'exit_study', 'Selling {{sale_usd}} returns {{active}} from an active Solana pool and {{dead}} from a dead one.'),
   t('EXIT_STUDY_BODY', 'exit_study', '{{under}} of {{dead_n}} dead pools return less than half of the sale. Among active pools it is {{active_under}} of {{active_n}}.'),
   t('EXIT_STUDY_SCOPE', 'exit_study', 'Medians over every constant-product pool in the {{at}} snapshot. Dead means Zombie, or Dormant with no trades in 24h. Active pools hold at least {{min_lifecycle_reserve}} by rule.'),
-  // Wallet Exposure, docs/ARCHITECTURE.md#wallet-exposure.
+  // Wallet Exposure.
   t('WALLET_HEADLINE', 'wallet', 'Selling these {{n}} positions returns {{returned}} of {{value}}. {{loss}} stays in the pools.'),
   t('WALLET_EMPTY', 'wallet', 'This wallet holds no token with a pool deep enough to check.'),
   t('WALLET_UNREAD_ALL', 'wallet', 'No position here has a pool a sale can be estimated from.'),
-  t('WALLET_RISKY', 'wallet', '{{risky_n}} positions worth {{risky_usd}} sit in draining or dead pools.'),
+  t('WALLET_RISKY', 'wallet', 'Positions in draining or dead pools: {{risky_n}}, priced at {{risky_usd}}.'),
   t('WALLET_CLEAR', 'wallet', 'No checked position sits in a pool read as draining or dead.'),
-  t('WALLET_LIMIT', 'wallet', 'Each position is sold on its own into its main pool. Swap fees and routes through other pools are not included.'),
+  t('WALLET_LIMIT', 'wallet', 'Each position is sold on its own into its main pool. Swap fees are not taken off, so the seller gets less than shown: the median fee was {{fee}} of the payout in {{fee_sales}} executed PumpSwap sales. Routes through other pools are not included.'),
+  t('WALLET_CHECK', 'wallet', '{{checked_n}} of these {{n}} positions resemble the executed sales the estimate was checked on: PumpSwap, {{check_size}}, a haircut below {{check_limit}}.'),
   t('WALLET_UNREAD', 'wallet', '{{unread}} positions worth {{unread_usd}} have no estimate: a launch curve or no readable pool.'),
   t('WALLET_THIN', 'wallet', '{{thin}} holdings priced at {{thin_usd}} have less than {{wallet_min_reserve}} in pools. Their price is not trusted, so they are left out.'),
   t('WALLET_BEYOND', 'wallet', '{{beyond}} smaller holdings worth {{beyond_usd}} were not checked.'),
@@ -57,7 +64,7 @@ export const templates: Template[] = [
   t('POST_EXIT_CASE', 'x_post', '{{ticker}} haircut: {{cut}}. Selling {{sale_usd}} on Solana returns {{now}}. {{hours}} earlier: {{before}}.'),
   t('POST_EXIT_CASE_NOW', 'x_post', '{{ticker}} haircut: {{cut}}. Selling {{sale_usd}} on Solana returns {{now}}.'),
   t('POST_EXIT_BASELINE', 'x_post', '{{better}} of {{pools}} active pools return more.'),
-  t('POST_EXIT_LIMIT', 'x_post', 'Estimate from the pool reserve.'),
+  t('POST_EXIT_LIMIT', 'x_post', 'Estimate from the pool reserve, before fees.'),
   t('SHARE_WALLETS', 'x_post', '{{ticker}} (Solana): {{share}} of observed volume came from {{group}}, across {{trades}} trades.'),
   t('SHARE_RESERVE', 'x_post', '{{ticker}} (Solana) main pool reserve over {{hours}}h: {{before}} → {{after}} ({{change}}).'),
   t('SHARE_TRADES_THROUGH', 'x_post', 'Observed trades through {{to}}.'),
@@ -65,7 +72,7 @@ export const templates: Template[] = [
   // Small print of a PNG card.
   t('SHARE_RESERVE_NOTE', 'notice', 'Main-pool USD reserve · includes price effects'),
   t('SHARE_WINDOW', 'notice', '{{from}} to {{to}} · {{wallets}} wallets in {{trades}} observed trades'),
-  // Liquidity Flow, docs/ARCHITECTURE.md#pool-change: two reserve readings of the same main pool. Names where USD entered or left, never why.
+  // Liquidity Flow: two reserve readings of the same main pool. Names where USD entered or left, never why.
   t('LIQ_INFLOW', 'liquidity_flow', 'Inflow: the main-pool reserve rose {{change}} over {{window}}, {{before}} → {{after}}.'),
   t('LIQ_OUTFLOW', 'liquidity_flow', 'Outflow: the main-pool reserve fell {{change}} over {{window}}, {{before}} → {{after}}.'),
   t('LIQ_STEADY', 'liquidity_flow', 'Steady: the main-pool reserve moved {{change}} over {{window}}, within {{flow_move}} either way.'),
@@ -80,29 +87,29 @@ export const templates: Template[] = [
   t('LIQ_OUTFLOW', 'liquidity_tag', 'Outflow {{change}}'),
   t('LIQ_STEADY', 'liquidity_tag', 'Steady {{change}}'),
   t('LIQ_UNKNOWN', 'liquidity_tag', 'Not read'),
-  // Wallet map: which group made the trade window's volume, docs/ARCHITECTURE.md#wallets-in-the-trade-window.
-  t('WHO_LEAD', 'autopsy_strip',
+  // Wallet map: which group made the trade window's volume.
+  t('WHO_LEAD', 'case_strip',
     '{{lead_share}} of the {{volume}} traded since {{from}} came from {{lead}}: {{lead_wallets}} of {{wallets}} wallets.',
     '{{lead_share}} of the {{volume}} traded since {{from}} came from {{lead}}.'),
-  t('WHO_MIXED', 'autopsy_strip',
+  t('WHO_MIXED', 'case_strip',
     'No group made {{lead_min}} of the {{volume}} traded since {{from}}: {{lead}} made {{lead_share}}, {{second}} {{second_share}}.'),
-  t('WHO_ENTRIES', 'autopsy_strip', '{{entries}} wallets bought at least {{entry_share}} of the reserve and kept at least {{hold_conviction}} of it.'),
-  t('WHO_NONE', 'autopsy_strip', 'No trade window was read for the main pool, so no wallet group is measured.'),
+  t('WHO_ENTRIES', 'case_strip', '{{entries}} wallets bought at least {{entry_share}} of the reserve and kept at least {{hold_conviction}} of it.'),
+  t('WHO_NONE', 'case_strip', 'No trade window was read for the main pool, so no wallet group is measured.'),
   // Top wallets of the trade window. Observed trading only: no role, intent or profit.
-  t('TRADERS_TOP', 'autopsy_traders',
+  t('TRADERS_TOP', 'case_traders',
     'The {{n}} busiest of {{wallets}} wallets made {{share}} of the {{volume}} traded in {{trades}} trades since {{from}}.'),
-  t('TRADERS_SIDES', 'autopsy_traders', 'Of these {{n}} wallets, {{net_buyers}} bought more than they sold in the window, {{net_sellers}} sold more and {{even}} bought and sold within {{even_share}} of each other.'),
-  t('TRADERS_EVEN', 'autopsy_traders', 'The {{even}} wallets that bought and sold about the same made {{even_volume}} of the window volume: turnover that left their holdings about where it started.'),
-  t('TRADERS_HOLDERS', 'autopsy_traders', '{{holders}} of the {{n}} are among the ten largest holders CoinGecko lists now.'),
-  t('TRADERS_HOLDERS_NONE', 'autopsy_traders', 'None of the {{n}} is among the ten largest holders CoinGecko lists now.'),
-  t('TRADERS_SAMPLE', 'autopsy_traders', 'These {{trades}} trades are a sample, not every trade of the window, so the ranking can change on a full read.'),
-  t('TRADERS_NONE', 'autopsy_traders', 'CoinGecko returned no trades for the main pool in the window, so no wallet is ranked.'),
+  t('TRADERS_SIDES', 'case_traders', 'Of these {{n}} wallets, {{net_buyers}} bought more than they sold in the window, {{net_sellers}} sold more and {{even}} bought and sold within {{even_share}} of each other.'),
+  t('TRADERS_EVEN', 'case_traders', 'The {{even}} wallets that bought and sold about the same made {{even_volume}} of the window volume: turnover that left their holdings about where it started.'),
+  t('TRADERS_HOLDERS', 'case_traders', '{{holders}} of the {{n}} are among the ten largest holders CoinGecko lists now.'),
+  t('TRADERS_HOLDERS_NONE', 'case_traders', 'None of the {{n}} is among the ten largest holders CoinGecko lists now.'),
+  t('TRADERS_SAMPLE', 'case_traders', 'These {{trades}} trades are a sample, not every trade of the window, so the ranking can change on a full read.'),
+  t('TRADERS_NONE', 'case_traders', 'CoinGecko returned no trades for the main pool in the window, so no wallet is ranked.'),
   // Transactions and readings behind a case.
-  t('EVID_TRADE', 'autopsy_evidence', '{{usd}} {{side}} by {{wallet}}'),
-  t('EVID_LIQ_ADD', 'autopsy_evidence', '{{usd}} added to the pool'),
-  t('EVID_LIQ_REMOVE', 'autopsy_evidence', '{{usd}} removed from the pool'),
-  t('EVID_RESERVE_UP', 'autopsy_evidence', 'Pool reserve rose {{usd}} ({{change}}) to {{reserve_usd}} between snapshots, in USD; no liquidity event is linked', 'Pool reserve rose {{usd}} between snapshots, in USD; no liquidity event is linked'),
-  t('EVID_RESERVE_DOWN', 'autopsy_evidence', 'Pool reserve fell {{usd}} ({{change}}) to {{reserve_usd}} between snapshots, in USD. A price move changes it too; no removal is linked', 'Pool reserve fell {{usd}} between snapshots, in USD. A price move changes it too; no removal is linked'),
+  t('EVID_TRADE', 'case_evidence', '{{usd}} {{side}} by {{wallet}}'),
+  t('EVID_LIQ_ADD', 'case_evidence', '{{usd}} added to the pool'),
+  t('EVID_LIQ_REMOVE', 'case_evidence', '{{usd}} removed from the pool'),
+  t('EVID_RESERVE_UP', 'case_evidence', 'Pool reserve rose {{usd}} ({{change}}) to {{reserve_usd}} between snapshots, in USD; no liquidity event is linked', 'Pool reserve rose {{usd}} between snapshots, in USD; no liquidity event is linked'),
+  t('EVID_RESERVE_DOWN', 'case_evidence', 'Pool reserve fell {{usd}} ({{change}}) to {{reserve_usd}} between snapshots, in USD. A price move changes it too; no removal is linked', 'Pool reserve fell {{usd}} between snapshots, in USD. A price move changes it too; no removal is linked'),
   // Signal evidence, one line per Zombie Detector signal.
   t('SIG_REPETITION', 'signal', '{{per_wallet}} trades per wallet in 24h'),
   t('SIG_CYCLING', 'signal', '{{share}} of wallets both bought and sold in 24h'),

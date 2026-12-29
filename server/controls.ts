@@ -6,7 +6,7 @@ import { classify } from './lifecycle/classify.ts';
 import { mainPool, normalizeList } from './universe/pools.ts';
 
 /**
- * Controls C1, docs/ARCHITECTURE.md#what-is-checked: deep Solana markets whose expected reading was written before Haircut
+ * Controls C1: deep Solana markets whose expected reading was written before Haircut
  * classified them. Each is read from a recorded `tokens/{mint}/pools` response, so the check replays without a network.
  */
 export const controlsDir = fileURLToPath(new URL('../validation/controls/', import.meta.url));

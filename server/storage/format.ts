@@ -1,10 +1,11 @@
 import { methodology as m } from '../../shared/methodology.ts';
 import type { GoldenEvidence, Metrics, Signal, State, StateCode, TokenRow } from '../../shared/types.ts';
 import type { PriorMetrics } from '../lifecycle/classify.ts';
+import { pastSolUsd } from '../universe/sol-price.ts';
 import type { FileRef } from './files.ts';
 
 /**
- * What each file of the snapshot store holds, docs/ARCHITECTURE.md#storage. Rows are stored as columns: a key is written
+ * What each file of the snapshot store holds. Rows are stored as columns: a key is written
  * once and similar values lie side by side, which is where Brotli saves most. Only fields that a screen or a rule reads
  * are kept. Numbers keep eight significant digits, so a $1,000 sale is stored to a thousandth of a cent.
  */
@@ -19,8 +20,8 @@ export interface Manifest {
   writtenAt: string | null;
   /** How many snapshots were ever taken. */
   taken: number;
-  /** ID and time of every snapshot that a stored reading points at, oldest first. */
-  times: [id: number, at: number][];
+  /** ID, time and SOL price of every snapshot that a stored reading points at, oldest first. No price before v0.15: see `pastSolUsd`. */
+  times: [id: number, at: number, solUsd?: number | null][];
   /** Snapshots stored in full, oldest first. */
   snapshots: SnapshotEntry[];
   /** Shard number → file. */
@@ -50,7 +51,7 @@ const stateList: readonly State[] = ['Golden', 'Alive', 'Declining', 'Zombie', '
 const stateCode = new Map(stateList.map((state, index) => [state, index]));
 
 const numbers = {
-  price: (x: Metrics) => x.priceUsd, reserve: (x: Metrics) => x.reserveUsd, volume6: (x: Metrics) => x.volume.h6, volume24: (x: Metrics) => x.volume.h24,
+  price: (x: Metrics) => x.priceUsd, reserve: (x: Metrics) => x.reserveUsd, sol: (x: Metrics) => x.solUsd, volume6: (x: Metrics) => x.volume.h6, volume24: (x: Metrics) => x.volume.h24,
   trades24: (x: Metrics) => x.trades.h24, wallets6: (x: Metrics) => x.wallets.h6, wallets24: (x: Metrics) => x.wallets.h24,
   buyers24: (x: Metrics) => x.buyers24h, sellers24: (x: Metrics) => x.sellers24h,
 };
@@ -58,7 +59,7 @@ type NumberKey = keyof typeof numbers;
 const texts = ['mint', 'pool', 'symbol', 'name', 'image', 'dex', 'poolCreatedAt', 'state', 'previousState', 'code', 'why', 'score', 'trendingRank'] as const;
 type SnapshotFile = {
   id: number; asOf: string; methodology: string; requests: number; errors: string[];
-  rows: Record<(typeof texts)[number], unknown[]>; numbers: Record<NumberKey, (number | null)[]>;
+  rows: Record<(typeof texts)[number], unknown[]>; numbers: Record<Exclude<NumberKey, 'sol'>, (number | null)[]> & { sol?: (number | null)[] };
   /** Position in `rows` → Golden evidence, for the few tokens that have it. */
   golden: Record<string, GoldenEvidence>;
   signals: { heads: [Signal['key'], string, number][]; head: number[][]; value: (number | null)[][]; hit: number[][]; evidence: string[][] };
@@ -85,11 +86,13 @@ export function packSnapshot(info: SnapshotInfo, rows: StoredRow[]): SnapshotFil
   };
 }
 
-export function unpackSnapshot({ rows, numbers: n, golden, signals }: SnapshotFile): StoredRow[] {
+export function unpackSnapshot({ asOf, rows, numbers: n, golden, signals }: SnapshotFile): StoredRow[] {
+  // A snapshot from before v0.15 has no SOL column.
+  const past = n.sol ? null : pastSolUsd(Date.parse(asOf));
   return rows.mint.map((_, index) => {
     const text = Object.fromEntries(texts.map((key) => [key, rows[key][index]])) as Pick<StoredRow, (typeof texts)[number]>;
     const metrics: Metrics = {
-      priceUsd: n.price[index], reserveUsd: n.reserve[index], volume: { h6: n.volume6[index], h24: n.volume24[index] }, trades: { h24: n.trades24[index] },
+      priceUsd: n.price[index], reserveUsd: n.reserve[index], solUsd: n.sol ? n.sol[index] : past, volume: { h6: n.volume6[index], h24: n.volume24[index] }, trades: { h24: n.trades24[index] },
       wallets: { h6: n.wallets6[index], h24: n.wallets24[index] }, buyers24h: n.buyers24[index], sellers24h: n.sellers24[index], pool: text.pool,
       ...(golden[index] ? { golden: golden[index] } : {}),
     };

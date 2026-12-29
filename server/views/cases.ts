@@ -21,7 +21,7 @@ export async function casesView(): Promise<CasesView> {
   const base = {
     meta: info, hours: m.liquidityFlow.hours,
     controls: (controls?.results ?? []).filter((row) => row.reserveUsd != null).map((row) => ({
-      symbol: row.symbol, mint: row.mint, reserveUsd: row.reserveUsd!, sale: saleEstimate('', row.reserveUsd), recordedAt: controls!.recordedAt,
+      symbol: row.symbol, mint: row.mint, reserveUsd: row.reserveUsd!, sale: saleEstimate({ dex: '', reserveUsd: row.reserveUsd }), recordedAt: controls!.recordedAt,
     })),
   };
   const counts: Record<Verdict, number> = { Healthy: 0, Draining: 0, Dead: 0, Unknown: 0 };

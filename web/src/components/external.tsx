@@ -28,7 +28,7 @@ type TokenSources = { mint: string; pool?: string | null; coingeckoId?: string |
 
 export function ExternalButtons({ mint, pool, coingeckoId, className, compact = false }: TokenSources & { compact?: boolean }) {
   const buttonClass = cn(
-    'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border bg-background/40 font-semibold transition-colors',
+    'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-input bg-background font-semibold transition-colors',
     compact ? 'min-h-7 min-w-7 px-1.5 text-[12px]' : 'min-h-10 min-w-10 px-2.5 text-[13px] pointer-coarse:min-h-11 pointer-coarse:min-w-11',
   );
   return (

@@ -3,7 +3,7 @@ import { LRUCache } from 'lru-cache';
 import { methodology as m } from '../../shared/methodology.ts';
 import { lockStore, manifestPath, manifestStamp, readStored, replaceFile, storeWritable, StoreUnavailable, sweep, writeStored, type FileRef } from './files.ts';
 import {
-  emptyManifest, keptSnapshots, manifestFiles, packShard, packSnapshot, shardOf, storeFormat, unpackShard, unpackSnapshot,
+  digits, emptyManifest, keptSnapshots, manifestFiles, packShard, packSnapshot, shardOf, storeFormat, unpackShard, unpackSnapshot,
   type Manifest, type SnapshotInfo, type StoredRow, type StoredToken,
 } from './format.ts';
 
@@ -76,11 +76,11 @@ export class Draft {
   get nextId() { return (this.manifest.times.at(-1)?.[0] ?? 0) + 1; }
 
   /** Add a snapshot. The caller has already added its readings to `tokens`. Then old history is dropped. */
-  async addSnapshot({ source, ...info }: SnapshotInfo & { source: string }, rows: StoredRow[]) {
+  async addSnapshot({ source, solUsd, ...info }: SnapshotInfo & { source: string; solUsd: number | null }, rows: StoredRow[]) {
     const { times, snapshots } = this.manifest;
     const at = Date.parse(info.asOf);
     if (times.length && (times.at(-1)![1] >= at || times.at(-1)![0] >= info.id)) throw new Error('A snapshot must be newer than the last stored one.');
-    times.push([info.id, at]);
+    times.push([info.id, at, digits(solUsd)]);
     this.manifest.taken++;
     const ref = await writeStored(`snapshots/${info.asOf.slice(0, 16).replace(':', '')}Z-${info.id}`, packSnapshot(info, rows));
     snapshots.push({ id: info.id, asOf: info.asOf, source, tokens: rows.length, ...ref });

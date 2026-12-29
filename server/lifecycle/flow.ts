@@ -2,7 +2,7 @@ import { methodology as m } from '../../shared/methodology.ts';
 import type { CleanFlow, GoldenEvidence, GoldenKey, LargeEntry, Metrics, Trade } from '../../shared/types.ts';
 
 /**
- * Golden evidence, docs/ARCHITECTURE.md#states-under-the-verdict. Pure functions over trades read from CoinGecko
+ * Golden evidence, server/lifecycle/classify.ts. Pure functions over trades read from CoinGecko
  * `trades/range` and the holder count of `holders_chart`; the reads themselves live in server/golden-read.ts.
  * Groups are named by what the wallets did in the window (one way, both ways, a large entry), never by a role.
  */

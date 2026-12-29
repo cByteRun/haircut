@@ -9,7 +9,7 @@ export const parameterSlots = new Set([
   'signals_total', 'min_trades', 'min_lifecycle_reserve', 'min_wallets', 'expansion_age', 'decline_hold',
   'wallet_min_reserve', 'version', 'probe_usd', 'flow_move', 'flow_hours', 'golden_reserve', 'entry_share',
   'min_entries', 'hold_conviction', 'holder_hours', 'golden_reserve_drop', 'fade_drop', 'reserve_window', 'lead_min',
-  'sale_usd',
+  'sale_usd', 'fee', 'fee_sales', 'check_within', 'check_sales', 'check_range', 'check_points', 'check_all', 'check_size', 'check_limit', 'pool_within', 'pool_n',
 ]);
 
 /** A typed value for a template slot. `null` means the input is missing and the clause that needs it is dropped. */
@@ -92,7 +92,7 @@ const placeholders = (text: string) => {
 const allowedLiterals = /\b\d+h\b|\bD\d+\+?|\b[Tt]op-\d+\b/g;
 export const forbidden = /\b(will|would likely|likely to|probability|chance of|guaranteed?|scam|rug(ged|pull)?|wash[- ]trad\w*|manipulated|buy now|sell now|should (buy|sell))\b/i;
 
-/** Checks from docs/ARCHITECTURE.md#text-and-cards. Returns the problems found, empty when the text may be published. */
+/** Checks a finished text. Returns the problems found, empty when the text may be published. */
 export function check(text: string, values: string[]): string[] {
   const problems: string[] = [];
   if (/undefined|NaN|\bnull\b|\{\{|\}\}/.test(text)) problems.push('empty slot');

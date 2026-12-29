@@ -3,7 +3,7 @@ import { methodology as m } from '../shared/methodology.ts';
 import type { GoldenEvidence } from '../shared/types.ts';
 import { cleanFlow, entryHolds, flowEdge, holdEvidence, holderChange, setupEvidence } from '../server/lifecycle/flow.ts';
 
-/** Golden evidence, docs/ARCHITECTURE.md#states-under-the-verdict. Synthetic, illustrative data. */
+/** Golden evidence, server/lifecycle/classify.ts. Synthetic, illustrative data. */
 const h = 3600000;
 const base = Date.parse('2026-12-13T00:00:00Z');
 const at = (hour: number) => new Date(base + hour * h);

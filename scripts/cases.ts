@@ -5,6 +5,7 @@ import type { ExitCase, LiquidityFlow, Metrics, State, StateCode, TokenRow, Trad
 import { liquidityFlow } from '../server/lifecycle/liquidity.ts';
 import { poolAge, scoreOf, zombieSignals } from '../server/detectors/zombie.ts';
 import { classify } from '../server/lifecycle/classify.ts';
+import { pastSolUsd } from '../server/universe/sol-price.ts';
 import { exitCase } from '../server/lifecycle/exit-cost.ts';
 
 /** Holder rows stored with a case. Frozen before the Exit Case replaced holder estimates; kept as recorded. */
@@ -62,6 +63,8 @@ const cents = (value: number | null | undefined) => (value == null ? null : Math
 
 /** Recompute everything a case pins, with no network and no store. */
 export function replay(c: Case) {
+  // The SOL price is read by time, because the inputs of a case never change.
+  const metrics = { ...c.metrics, solUsd: c.metrics.solUsd ?? pastSolUsd(Date.parse(c.snapshot.asOf)) };
   const seed = `${c.token.mint}|${c.snapshot.asOf}`;
   const state = classify(c.metrics, c.previous ? {
     state: c.previous.state, reserveUsd: c.previous.reserveUsd, metrics: c.previous.metrics ?? null,
@@ -69,10 +72,10 @@ export function replay(c: Case) {
   } : null,
     c.token.poolCreatedAt, Date.parse(c.snapshot.asOf), seed);
   const signals = zombieSignals(c.metrics, c.tradeSample.trades, poolAge(c.token.poolCreatedAt, Date.parse(c.snapshot.asOf)));
-  const before = c.flowBefore ? { pool: c.token.pool, dex: c.token.dex, metrics: c.flowBefore.metrics, asOf: new Date(c.flowBefore.asOf) } : null;
+  const before = c.flowBefore ? { pool: c.token.pool, dex: c.token.dex, metrics: { ...c.flowBefore.metrics, solUsd: c.flowBefore.metrics.solUsd ?? pastSolUsd(Date.parse(c.flowBefore.asOf)) }, asOf: new Date(c.flowBefore.asOf) } : null;
   const flow = liquidityFlow({ pool: c.token.pool, dex: c.token.dex, metrics: c.metrics, mint: c.token.mint }, before,
     new Date(c.snapshot.asOf), `${c.token.mint}|${c.snapshot.asOf}|liquidity`);
-  const row = { ...c.token, image: null, metrics: c.metrics, state: state.state, score: state.score, why: state.why, reason: '' } as unknown as TokenRow;
+  const row = { ...c.token, image: null, metrics, state: state.state, score: state.score, why: state.why, reason: '' } as unknown as TokenRow;
   const exit = exitCase(row, flow, [], { asOf: c.snapshot.asOf, snapshotId: c.snapshot.id });
   const expected: Replay = {
     methodology: methodology.version, state: state.state, code: state.code, score: state.score, why: state.why,

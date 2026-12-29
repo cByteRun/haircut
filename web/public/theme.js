@@ -5,5 +5,5 @@
   var dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
   document.documentElement.classList.toggle('dark', dark);
   var meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', dark ? '#0d0f14' : '#f5f6f8');
+  if (meta) meta.setAttribute('content', dark ? '#0b0d15' : '#ffffff');
 })();

@@ -39,7 +39,7 @@ function ReserveWaterfall({ data }: { data: TokenCase }) {
   return (
     <svg ref={chart} width="100%" height={H} viewBox={`0 0 ${W} ${H}`} className="block" role="img" aria-label={`Reserve ${usd(values[0])} ${dateTime(start)} UTC to ${usd(values.at(-1))} at ${dateTime(end)} UTC`}>
       <line x1={left - 4} x2={left + 4} y1={y(values[0])} y2={y(values[0])} stroke="currentColor" strokeOpacity={0.6} strokeWidth={2} />
-      <text x={left - 6} y={y(values[0]) + 3} textAnchor="end" className="fill-muted-foreground text-xs num">{usd(values[0], 0)}</text>
+      <text x={left - 6} y={y(values[0]) + 3} textAnchor="end" className="fill-muted-foreground text-[13px] num">{usd(values[0], 0)}</text>
       {values.slice(1).map((value, index) => {
         const before = values[index];
         const up = value >= before;
@@ -57,13 +57,13 @@ function ReserveWaterfall({ data }: { data: TokenCase }) {
         );
       })}
       <line x1={W - right - 4} x2={W - right + 4} y1={y(values.at(-1)!)} y2={y(values.at(-1)!)} stroke="currentColor" strokeWidth={2} />
-      <text x={W - right + 6} y={y(values.at(-1)!) + 3} className="fill-foreground text-xs font-semibold num">{usd(values.at(-1), 0)}</text>
+      <text x={W - right + 6} y={y(values.at(-1)!) + 3} className="fill-foreground text-[13px] font-semibold num">{usd(values.at(-1), 0)}</text>
       {events.map((event) => (
         <path key={`${event.at}${event.tx}`} d={event.kind === 'add' ? `M${x(Date.parse(event.at))} 3 l3.5 6 h-7 z` : `M${x(Date.parse(event.at))} 9 l3.5 -6 h-7 z`}
           fill={event.kind === 'add' ? 'var(--inflow)' : 'var(--outflow)'}><title>{`${dateTime(event.at)} UTC · LP ${event.kind === 'add' ? 'add' : 'remove'} ${usd(Math.abs(event.usd))}`}</title></path>
       ))}
-      <text x={left} y={H - 4} className="fill-muted-foreground text-xs">{W >= 430 ? dateTime(start) : time(start)} UTC</text>
-      <text x={W - right} y={H - 4} textAnchor="end" className="fill-muted-foreground text-xs">{W >= 430 ? dateTime(end) : time(end)} UTC</text>
+      <text x={left} y={H - 4} className="fill-muted-foreground text-[13px]">{W >= 430 ? dateTime(start) : time(start)} UTC</text>
+      <text x={W - right} y={H - 4} textAnchor="end" className="fill-muted-foreground text-[13px]">{W >= 430 ? dateTime(end) : time(end)} UTC</text>
     </svg>
   );
 }
@@ -111,9 +111,9 @@ export function WalletMap({ data }: { data: TokenCase }) {
               <CartesianGrid stroke="var(--border)" />
               <ReferenceArea x1={-methodology.traders.evenShare} x2={methodology.traders.evenShare} fill="var(--dormant)" fillOpacity={0.12} />
               <ReferenceLine x={0} stroke="var(--input)" strokeDasharray="3 3" />
-              <XAxis type="number" dataKey="x" domain={[-1.1, 1.1]} ticks={[-1, -0.5, 0, 0.5, 1]} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} axisLine={false} tickLine={false}
+              <XAxis type="number" dataKey="x" domain={[-1.1, 1.1]} ticks={[-1, -0.5, 0, 0.5, 1]} tick={{ fill: 'var(--muted-foreground)', fontSize: 13 }} axisLine={false} tickLine={false}
                 tickFormatter={(value: number) => (value === -1 ? 'Sold only' : value === 1 ? 'Bought only' : value === 0 ? 'Even' : '')} />
-              <YAxis type="number" dataKey="y" scale="log" domain={['auto', 'auto']} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} axisLine={false} tickLine={false} width={46} tickFormatter={yLabel} />
+              <YAxis type="number" dataKey="y" scale="log" domain={['auto', 'auto']} tick={{ fill: 'var(--muted-foreground)', fontSize: 13 }} axisLine={false} tickLine={false} width={56} tickFormatter={yLabel} />
               <ZAxis type="number" dataKey="volume" range={[18, 420]} />
               <ChartTooltip {...chartTooltipAppearance} cursor={{ strokeDasharray: '3 3' }}
                 content={({ payload }) => {
@@ -121,7 +121,7 @@ export function WalletMap({ data }: { data: TokenCase }) {
                   if (!row) return null;
                   return (
                     <div style={chartTooltipAppearance.contentStyle} className="px-2.5 py-1.5">
-                      <p className="font-mono text-[12px] font-semibold">{shortAddress(row.wallet)}</p>
+                      <p className="font-mono text-[13px] font-semibold">{shortAddress(row.wallet)}</p>
                       <p style={{ color: whoGroups[row.group].color }}>{whoGroups[row.group].label}</p>
                       <p className="num">Bought {usd(row.boughtUsd)} · Sold {usd(row.soldUsd)}</p>
                       <p className="num">{count(row.trades)} trades{reserve ? ` · ${pct(row.volume / reserve, 2)} of reserve` : ''}</p>
@@ -133,7 +133,7 @@ export function WalletMap({ data }: { data: TokenCase }) {
               </Scatter>
             </ScatterChart>
           </ResponsiveContainer>
-          <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[12px]">
+          <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[13px]">
             {groupOrder.map((key) => (
               <li key={key} className="flex items-center gap-1.5 text-muted-foreground"><span className="size-2.5 rounded-full" style={{ background: whoGroups[key].color }} />{whoGroups[key].label}
                 <span className="num text-foreground">{count(rows.filter((row) => row.group === key).length)}</span></li>
@@ -154,24 +154,24 @@ export function TopWallets({ data }: { data: TokenCase }) {
     <Section id="top-wallets" title="Top wallets" note={<Marked text={traders.text[0]} />}>
       {!traders.rows.length ? <Empty>Trades unavailable for this window.</Empty> : <>
         <div className="overflow-x-auto scrollbar-thin">
-            <table className="w-full min-w-[720px] text-[12.5px]">
-              <thead><tr className="text-[12px] text-muted-foreground">
+            <table className="w-full min-w-[720px] text-[14px]">
+              <thead><tr className="text-[13px] text-muted-foreground">
                 <th className="py-1 text-left font-normal">Wallet</th><th className="text-right font-normal">Bought</th><th className="text-right font-normal">Sold</th>
                 <th className="text-right font-normal">Net</th><th className="text-right font-normal">Trades</th><th className="text-right font-normal">Share of volume</th><th className="pl-3 text-left font-normal">Group</th>{traders.holdersRead && <th className="pl-3 text-left font-normal">Holds now</th>}
               </tr></thead>
               <tbody>
                 {rows.map((row) => (
                   <tr key={row.wallet} className="border-t border-border">
-                    <td className="py-1.5"><SolscanText href={solscanAccount(row.wallet)} className="font-mono text-[12px] hover:text-primary">{shortAddress(row.wallet)}</SolscanText></td>
+                    <td className="py-1.5"><SolscanText href={solscanAccount(row.wallet)} className="font-mono text-[13px] hover:text-primary">{shortAddress(row.wallet)}</SolscanText></td>
                     <td className="text-right num text-alive">{usd(row.boughtUsd)}</td>
                     <td className="text-right num text-zombie">{usd(row.soldUsd)}</td>
                     <td className={cn('text-right num font-semibold', row.side === 'buy' ? 'text-alive' : row.side === 'sell' ? 'text-zombie' : 'text-muted-foreground')}>
-                      {row.side === 'even' ? <span className="mr-1 rounded border border-border px-1 text-[12px] font-medium">≈ even</span> : null}{row.netUsd > 0 ? '+' : row.netUsd < 0 ? '−' : ''}{usd(Math.abs(row.netUsd))}</td>
+                      {row.side === 'even' ? <span className="mr-1 rounded border border-border px-1 text-[13px] font-medium">≈ even</span> : null}{row.netUsd > 0 ? '+' : row.netUsd < 0 ? '−' : ''}{usd(Math.abs(row.netUsd))}</td>
                     <td className="text-right num text-muted-foreground">{count(row.buys)} / {count(row.sells)}</td>
                     <td className="text-right num">{pct(row.share)}</td>
-                    <td className="pl-3 text-[12px]">{row.group === 'entry' ? <span className="rounded border border-golden/45 bg-golden/10 px-1.5 py-px font-semibold text-golden">Large entry held</span>
+                    <td className="pl-3 text-[13px]">{row.group === 'entry' ? <span className="rounded border border-golden/45 bg-golden/10 px-1.5 py-px font-semibold text-golden">Large entry held</span>
                       : row.group === 'twoWay' ? <span className="rounded border border-dormant/45 bg-dormant/10 px-1.5 py-px text-dormant">Two-way</span> : <span className="text-muted-foreground">One way</span>}</td>
-                    {traders.holdersRead && <td className="pl-3 text-[12px]">{row.holder
+                    {traders.holdersRead && <td className="pl-3 text-[13px]">{row.holder
                       ? <span className="inline-flex items-center gap-1 rounded-full border border-golden/40 bg-golden/10 px-2 py-0.5 text-golden">#{row.holder.rank ?? '–'} holder · {pct(row.holder.percentage != null ? row.holder.percentage / 100 : null)}{row.holder.valueUsd != null && <> · {usd(row.holder.valueUsd)}</>}</span>
                       : <span className="text-muted-foreground">Not in top 10</span>}</td>}
                   </tr>

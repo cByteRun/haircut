@@ -6,7 +6,7 @@ import type { LiquidityFlow, Meta, TokenRow } from '../shared/types.ts';
 import { forbidden } from '../server/copy/render.ts';
 import { exposure, pickHoldings, walletAddress, type Balance, type Found } from '../server/wallet.ts';
 
-/** Wallet Exposure, docs/ARCHITECTURE.md#wallet-exposure. Synthetic, illustrative holdings: not a real wallet. */
+/** Wallet Exposure. Synthetic, illustrative holdings: not a real wallet. */
 const address = 'H8sMJSCQxfKiFTCfDR3DUMLPwcRbM61LGFJ8N4dK3WjS';
 const mintA = 'BZLbGTNCSFfoth2GYDtwr7e4imWzpR5jqcUuGEwr646K';
 const mintB = 'MNDEFzGvMt87ueuHvVU9VcTqsAP5b3fTGPsHuuPA5ey';
@@ -16,10 +16,12 @@ const balance = (mint: string, value: number, reserve: number | null, type = 'sp
   total_reserve_in_usd: reserve == null ? null : String(reserve), h24_price_change_percentage: '1.5',
 });
 const info: Meta = { asOf: '2026-12-12T19:29:00.000Z', source: 'pro', snapshots: 1, collecting: false, methodology: m.version };
+const sol = 100;
+const half = m.virtualReserve.sol / 2 * sol;
 const row = (mint: string, state: TokenRow['state'], reserveUsd: number, dex = 'pumpswap') =>
-  ({ mint, pool: mint, dex, symbol: mint.slice(0, 3), name: mint.slice(0, 4), image: null, state, score: 3, reason: 'Synthetic reason.', why: '', metrics: { reserveUsd } }) as unknown as TokenRow;
+  ({ mint, pool: mint, dex, symbol: mint.slice(0, 3), name: mint.slice(0, 4), image: null, state, score: 3, reason: 'Synthetic reason.', why: '', metrics: { reserveUsd, solUsd: sol } }) as unknown as TokenRow;
 const outflow = (before: number, now: number) =>
-  ({ level: 'Outflow', from: '2026-12-12T13:29:00.000Z', hours: 6, reserveBefore: before, reserveNow: now, change: now / before - 1, depth: null, lp: null }) as unknown as LiquidityFlow;
+  ({ level: 'Outflow', from: '2026-12-12T13:29:00.000Z', hours: 6, reserveBefore: before, reserveNow: now, solBefore: sol, change: now / before - 1, depth: null, lp: null }) as unknown as LiquidityFlow;
 const check = (picked: ReturnType<typeof pickHoldings>, found: [string, Found][]) => exposure(picked, new Map(found), [], info, info.asOf!, 'seed');
 
 describe('walletAddress', () => {
@@ -49,7 +51,7 @@ describe('exposure', () => {
   it('prices each position against its own pool, now and before, and puts the largest loss first', () => {
     const result = check(picked, [
       [mintA, { row: row(mintA, 'Alive', 1e6), source: 'snapshot' }],
-      [mintB, { row: row(mintB, 'Alive', 6000), source: 'snapshot', flow: outflow(12000, 6000) }],
+      [mintB, { row: row(mintB, 'Alive', 6000, 'raydium'), source: 'snapshot', flow: outflow(12000, 6000) }],
       [mintC, { row: row(mintC, 'Zombie', 50000), source: 'snapshot' }],
     ]);
     expect(result.holdings.map((holding) => holding.mint)).toEqual([mintB, mintA, mintC]);
@@ -58,8 +60,10 @@ describe('exposure', () => {
     expect(thin.sale!.returnUsd).toBeCloseTo(1500);
     expect(thin.saleBefore!.returnUsd).toBeCloseTo(2000);
     expect(thin.case!.verdict).toBe('Draining');
-    const returned = result.holdings.reduce((sum, holding) => sum + saleEstimate('pumpswap', holding.case!.reserveUsd, holding.valueUsd).returnUsd!, 0);
+    const returned = result.holdings.reduce((sum, holding) => sum + saleEstimate(holding.case!, holding.valueUsd).returnUsd!, 0);
     expect(result.totals.returnUsd).toBeCloseTo(returned);
+    // The PumpSwap position is priced with the virtual SOL.
+    expect(result.holdings[1].sale!.returnUsd).toBeCloseTo(6000 * (5e5 + half) / (5e5 + half + 6000));
     expect(result.totals.lossUsd).toBeCloseTo(10000 - returned);
     expect(result.verdicts.map(({ verdict, count, valueUsd }) => [verdict, count, valueUsd])).toEqual([['Healthy', 1, 6000], ['Draining', 1, 3000], ['Dead', 1, 1000], ['Unknown', 0, 0]]);
   });

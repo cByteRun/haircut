@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { Player, type PlayerRef } from '@remotion/player';
 import { AbsoluteFill, Easing, interpolate, random, spring, useCurrentFrame, useVideoConfig } from 'remotion';
-import { Coin, coinParts, impactMs } from '@/components/coin';
+import { Coin, impactMs } from '@/components/coin';
+import { coinParts } from '@shared/coin';
 
 /**
  * The sale as a Remotion composition: a coin lands and settles, waits for a guess, and is cut when the reader sells.

@@ -1,13 +1,13 @@
 import { createHash } from 'node:crypto';
 import { methodology as m } from '../../shared/methodology.ts';
-import type { ExitCase, ExitStudy, LiquidityFlow, State, TokenRow, Verdict } from '../../shared/types.ts';
+import type { ExitCase, ExitStudy, LiquidityFlow, SaleCheck, SaleChecks, SaleEstimate, State, TokenRow, Verdict } from '../../shared/types.ts';
 import { constants } from '../copy/narratives.ts';
 import { say, slot, type Slots } from '../copy/render.ts';
 import { exitLevel } from '../exit.ts';
-import { constantProduct, onCurve, saleEstimate } from '../../shared/exit-cost.ts';
+import { checkOf, constantProduct, haircutOf, onCurve, saleEstimate } from '../../shared/exit-cost.ts';
 
 /**
- * Exit cost, docs/ARCHITECTURE.md#sale-and-haircut. Pure functions: what a sale returns from a pool, the verdict a reader sees,
+ * Exit cost, docs/ACCURACY.md#the-formula. Pure functions: what a sale returns from a pool, the verdict a reader sees,
  * and the comparison with active pools of the same snapshot. No state rule reads any of this.
  */
 
@@ -36,7 +36,7 @@ const quantile = (sorted: number[], q: number) => {
   return sorted[low] + (sorted[Math.min(low + 1, sorted.length - 1)] - sorted[low]) * (at - low);
 };
 const returnsOf = (rows: TokenRow[]) => rows.flatMap((row) => {
-  const sale = saleEstimate(row.dex, row.metrics.reserveUsd);
+  const sale = saleEstimate({ dex: row.dex, ...row.metrics });
   return sale.model === 'exact' ? [sale.returnUsd!] : [];
 }).sort((a, b) => a - b);
 
@@ -52,14 +52,46 @@ export function baselineReturns(rows: TokenRow[], asOf: string): number[] {
   return returnsOf(sample);
 }
 
+const share = (value: number) => `${Math.round(value * 100)}%`;
+type CheckGroup = (typeof m.salesCheck.groups)[number];
+const checkSlots = (group: CheckGroup | null): Slots => ({
+  check_all: slot.count(m.salesCheck.sales), check_points: slot.text(`${m.salesCheck.points * 100} percentage points`), check_sales: slot.count(group?.sales), check_within: slot.count(group?.within),
+  pool_within: slot.count(m.poolCheck.within), pool_n: slot.count(m.poolCheck.pools), check_size: slot.text(m.salesCheck.saleUsd.map((value) => `$${value.toLocaleString('en-US')}`).join(' to ')),
+  check_range: slot.text(group && (group.from === 0 ? `below ${share(group.to)}` : group.to === 1 ? `of ${share(group.from)} or more` : `of ${share(group.from)} to ${share(group.to)}`)),
+});
+
+/** The sentence beside an estimate: how executed sales with a like haircut turned out, and pools on chain for a large one. */
+function saleCheck({ dex, metrics }: TokenRow, sale: SaleEstimate, seed: string): SaleCheck | null {
+  const check = checkOf(dex, sale);
+  if (!check) return null;
+  const { group, level } = check;
+  const { poolCheck } = m;
+  // Pools without a trade in 24h did worse, docs/ACCURACY.md#large-haircuts, so this sentence is not for them.
+  const onChain = dex === poolCheck.dex && sale.saleUsd === poolCheck.saleUsd && haircutOf(sale)! >= poolCheck.from && metrics.trades?.h24! > 0;
+  return { level, onChain, text: [`EXIT_CHECK_${level.toUpperCase()}`, onChain ? 'EXIT_CHECK_POOLS' : null].map((code) => code && say(code, 'exit_case', checkSlots(group), seed)).filter(Boolean).join(' ') };
+}
+
+/** The same sentence for any size a reader picks: one for each group of `salesCheck`, and one for a sale outside its sizes or its DEX. */
+export function checkTexts(dex: string, seed: string): SaleChecks {
+  const { groups, few } = m.salesCheck;
+  const text = (code: string, group: CheckGroup | null) => say(code, 'exit_case', checkSlots(group), seed) ?? '';
+  return {
+    groups: groups.map((group) => text(group.sales < few ? 'EXIT_CHECK_FEW' : 'EXIT_CHECK_CHECKED', group)),
+    outside: text(dex === m.salesCheck.dex ? 'EXIT_CHECK_SIZE' : 'EXIT_CHECK_NONE', null),
+  };
+}
+
 /** One token as an exit case, with every sentence it shows. */
 export function exitCase(row: TokenRow, flow: LiquidityFlow | null | undefined, baseline: number[], at: { asOf: string; snapshotId: number | null }): ExitCase {
   const seed = `${row.mint}|${at.asOf}|exit-case`;
   const reserve = row.metrics.reserveUsd;
-  const now = saleEstimate(row.dex, reserve);
+  const solUsd = row.metrics.solUsd ?? null;
+  const now = saleEstimate({ dex: row.dex, reserveUsd: reserve, solUsd });
   const { verdict, code } = verdictOf(row, flow);
-  const before = flow?.from && flow.hours != null && flow.reserveBefore != null
-    ? { at: flow.from, hours: flow.hours, reserveUsd: flow.reserveBefore, sale: saleEstimate(row.dex, flow.reserveBefore) } : null;
+  // A pool without a SOL price now is not quoted in SOL, so it had none six hours earlier either.
+  const earlier = flow?.reserveBefore == null ? null : { dex: row.dex, reserveUsd: flow.reserveBefore, solUsd: solUsd && flow.solBefore };
+  const before = flow?.from && flow.hours != null && earlier
+    ? { at: flow.from, hours: flow.hours, reserveUsd: earlier.reserveUsd, solUsd: earlier.solUsd, sale: saleEstimate(earlier) } : null;
   const compared = now.returnUsd != null && baseline.length >= m.exitCost.minPools
     ? { pools: baseline.length, better: baseline.filter((value) => value > now.returnUsd!).length, medianUsd: quantile(baseline, 0.5) } : null;
   const then = before?.sale.returnUsd ?? null;
@@ -75,12 +107,13 @@ export function exitCase(row: TokenRow, flow: LiquidityFlow | null | undefined, 
     : step == null ? 'EXIT_CASE_NOW' : step < 0 ? 'EXIT_CASE_FELL' : step > 0 ? 'EXIT_CASE_ROSE' : 'EXIT_CASE_FLAT';
   const why = code !== 'HEALTHY' ? `VERDICT_${code}` : now.model === 'curve' ? 'VERDICT_HEALTHY_CURVE'
     : flow && flow.level !== 'Unknown' ? 'VERDICT_HEALTHY' : 'VERDICT_HEALTHY_NO_FLOW';
-  const limit = now.model === 'exact' ? 'EXIT_LIMIT_EXACT' : now.model === 'rough' ? 'EXIT_LIMIT_ROUGH' : 'EXIT_LIMIT_NONE';
+  const limit = now.model === 'exact' ? (row.dex === m.swapFee.dex ? 'EXIT_LIMIT_PUMPSWAP' : 'EXIT_LIMIT_EXACT') : now.model === 'rough' ? 'EXIT_LIMIT_ROUGH' : 'EXIT_LIMIT_NONE';
   return {
-    mint: row.mint, pool: row.pool, dex: row.dex, symbol: row.symbol, name: row.name, image: row.image, ...at, state: row.state, verdict, reserveUsd: reserve,
+    mint: row.mint, pool: row.pool, dex: row.dex, symbol: row.symbol, name: row.name, image: row.image, ...at, state: row.state, verdict, reserveUsd: reserve, solUsd,
     now, before, baseline: compared,
     headline: say(headline, 'exit_case', slots, seed) ?? '', why: say(why, 'exit_case', slots, seed) ?? '',
     compare: compared ? say('EXIT_BASELINE', 'exit_case', slots, seed) : null, caveat: say(limit, 'exit_case', slots, seed) ?? '',
+    check: saleCheck(row, now, seed),
   };
 }
 

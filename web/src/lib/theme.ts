@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 
 /** Light or dark. `public/theme.js` sets the class before the first paint; this module changes it afterwards. */
 const key = 'haircut:theme';
-const pageColor = { light: '#f5f6f8', dark: '#0d0f14' };
+const pageColor = { light: '#ffffff', dark: '#0b0d15' };
 const root = () => document.documentElement;
 const listeners = new Set<() => void>();
 const saved = () => { try { return localStorage.getItem(key); } catch { return null; } };

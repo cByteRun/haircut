@@ -7,7 +7,7 @@ import { say, slot } from '../copy/render.ts';
 interface HolderRow { address?: string; rank?: number; label?: string | null; percentage?: string | number | null; value?: string | number | null }
 
 /**
- * Top traders in the window, docs/ARCHITECTURE.md#wallets-in-the-trade-window: the wallets with the most USD volume in the
+ * Top traders in the window: the wallets with the most USD volume in the
  * trades a Token Case read, with what each bought and sold there, matched to CoinGecko's ten largest holders now.
  * Describes observed trading: it names no role and reads no profit, since CoinGecko `top_traders` is not available.
  */
@@ -23,7 +23,7 @@ export function topTraders({ trades, holders, read, seed, reserveUsd = null }: {
 }): TopTraders {
   const key = `${seed}|traders`;
   if (!trades.length) {
-    const text = [say('TRADERS_NONE', 'autopsy_traders', {}, key)].filter((line): line is string => !!line);
+    const text = [say('TRADERS_NONE', 'case_traders', {}, key)].filter((line): line is string => !!line);
     return { window: null, rows: [], holdersRead: holders != null, text, kinds: text.map(() => 'caveat' as const) };
   }
   const byWallet = new Map<string, { bought: number; sold: number; buys: number; sells: number }>();
@@ -67,11 +67,11 @@ export function topTraders({ trades, holders, read, seed, reserveUsd = null }: {
   };
   const held = rows.filter((row) => row.holder).length;
   const lines: [string | null, 'finding' | 'caveat'][] = [
-    [say('TRADERS_TOP', 'autopsy_traders', slots, key), 'finding'],
-    [say('TRADERS_SIDES', 'autopsy_traders', slots, key), 'finding'],
-    [rows.some((row) => row.side === 'even') ? say('TRADERS_EVEN', 'autopsy_traders', slots, key) : null, 'finding'],
-    [holders == null ? null : say(held ? 'TRADERS_HOLDERS' : 'TRADERS_HOLDERS_NONE', 'autopsy_traders', { holders: slot.count(held), n: slots.n }, key), 'finding'],
-    [window.complete ? null : say('TRADERS_SAMPLE', 'autopsy_traders', slots, key), 'caveat'],
+    [say('TRADERS_TOP', 'case_traders', slots, key), 'finding'],
+    [say('TRADERS_SIDES', 'case_traders', slots, key), 'finding'],
+    [rows.some((row) => row.side === 'even') ? say('TRADERS_EVEN', 'case_traders', slots, key) : null, 'finding'],
+    [holders == null ? null : say(held ? 'TRADERS_HOLDERS' : 'TRADERS_HOLDERS_NONE', 'case_traders', { holders: slot.count(held), n: slots.n }, key), 'finding'],
+    [window.complete ? null : say('TRADERS_SAMPLE', 'case_traders', slots, key), 'caveat'],
   ];
   const kept = lines.filter((line): line is [string, 'finding' | 'caveat'] => !!line[0]);
   return { window, rows, holdersRead: holders != null, text: kept.map(([line]) => line), kinds: kept.map(([, kind]) => kind) };

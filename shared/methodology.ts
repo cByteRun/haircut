@@ -1,6 +1,6 @@
 /** Methodology v0. Thresholds are judgment values and are not calibrated. The rules that use them: docs/ARCHITECTURE.md#the-rules. */
 export const methodology = {
-  version: 'v0.14',
+  version: 'v0.15',
   /** Below this reserve, rolling trades cannot establish the current state of an active pool. */
   minLifecycleReserve: 1000,
   /** Fewer trades than this in 24h and the pool is Unknown, not classified. */
@@ -54,6 +54,33 @@ export const methodology = {
    * and never by depth; a comparison needs `minPools`. `cases` ready cases are shown on Explore Cases.
    */
   exitCost: { saleUsd: 1000, baselinePools: 100, minPools: 20, cases: 5 },
+  /**
+   * PumpSwap sets its price against the SOL in the pool plus a virtual amount that nobody can withdraw. Most pools have
+   * 17.58 SOL of it, some none, and CoinGecko does not say which, so every pool is read with this amount,
+   * docs/ARCHITECTURE.md#virtual-reserve.
+   */
+  virtualReserve: { dex: 'pumpswap', sol: 17.58 },
+  /**
+   * Median fee of executed PumpSwap sales of $100 to $5,000 on 2026-12-18, as a share of what the pool paid, from
+   * validation/sales/result.json. It is named beside an estimate and never taken off: the fee of one pool cannot be told
+   * from CoinGecko data, docs/ARCHITECTURE.md#swap-fees.
+   */
+  swapFee: { dex: 'pumpswap', ofPayout: 0.01, sales: 5950 },
+  /**
+   * How often the estimate was right in executed sales, by the haircut it showed: `sales` were compared, and in `within` of
+   * them the pool paid within `points` of the estimate, before fees. From validation/sales/result.json. Below `few` sales a group
+   * is shown as barely checked. The groups were chosen after the comparison was run, docs/ARCHITECTURE.md#executed-sales.
+   */
+  salesCheck: {
+    dex: 'pumpswap', saleUsd: [100, 5000], points: 0.03, few: 30, sales: 1457,
+    groups: [{ from: 0, to: 0.05, sales: 1396, within: 1396 }, { from: 0.05, to: 0.2, sales: 59, within: 55 }, { from: 0.2, to: 1, sales: 2, within: 0 }],
+  },
+  /**
+   * The same question for a large haircut, answered from reserves instead of sales: PumpSwap pools with a trade in 24h and
+   * an estimated haircut of `from` or more on a `saleUsd` sale, and in how many of them the reserves on chain pay within
+   * `salesCheck.points` of the estimate. From validation/pools/result.json, docs/ARCHITECTURE.md#pools-read-on-chain.
+   */
+  poolCheck: { dex: 'pumpswap', saleUsd: 1000, from: 0.2, pools: 183, within: 169 },
   /** Keyless liquidity events: reserve changes of at least this share between snapshots. */
   liquidityEvent: 0.1,
   /**
