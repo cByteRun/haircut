@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CasesView } from '../shared/types.ts';
 import { xLength, xLimit } from '../shared/share.ts';
-import { coinParts } from '../web/src/components/coin';
+import { coinParts } from '../shared/coin.ts';
 import { guessPost, rounds } from '../web/src/components/guess';
 import { sizeAt, sliderStep } from '../web/src/components/sale';
 

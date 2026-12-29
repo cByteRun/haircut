@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { Resvg } from '@resvg/resvg-js';
 import satori from 'satori';
 import { walletMapSide } from '../../shared/participants.ts';
+import { coinParts } from '../../shared/coin.ts';
 import { haircutOf } from '../../shared/exit-cost.ts';
 import { fitPost, type ShareTopic } from '../../shared/share.ts';
 import type { ExitCase, TokenCase, Verdict, WhoGroup } from '../../shared/types.ts';
@@ -33,10 +34,11 @@ const loadFonts = () => (fonts ??= Promise.all([
   throw error;
 }));
 
-const ink = { text: '#12151d', soft: '#4a5160', muted: '#596070', line: '#dee1e8', panel: '#f5f6f8' };
+/** The light colors of web/src/styles/globals.css: blue comes back, red does not. */
+const ink = { text: '#0c1022', soft: '#535b70', line: '#dfe3ee', plate: '#e9edff', kept: '#2340e0', keptEdge: '#1529a0', cut: '#e0343b', cutEdge: '#96181e', cutSoft: '#fbd9da', loss: '#d0242b' };
 const verdictHue: Record<Verdict, string> = { Healthy: '#0a7a4a', Draining: '#a85400', Dead: '#d0242b', Unknown: '#626a79' };
 const verdictName: Record<Verdict, string> = { Healthy: 'Healthy', Draining: 'Draining / Trap', Dead: 'Dead / Zombie', Unknown: 'Not enough data' };
-const mark = { color: '#12151d', fontWeight: 800 };
+const mark = { color: ink.text, fontWeight: 800 };
 const dollars = (value: number) => `$${Math.round(value).toLocaleString('en-US')}`;
 const usd = (value: number) => formatSlot(slot.usd(value)!);
 
@@ -76,26 +78,36 @@ let brandAvatar: Promise<string> | undefined;
 const loadBrandAvatar = () => (brandAvatar ??= readFile(new URL('../../web/public/assets/haircut-mark.svg', import.meta.url))
   .then((image) => `data:image/svg+xml;base64,${image.toString('base64')}`));
 
-/** One row of a money comparison: what a sale returns, drawn to the size of the sale. */
-const moneyRow = (label: string, value: number, of: number) => h('div', { alignItems: 'center', gap: 20, height: 46 },
-  h('div', { width: 290, fontSize: 22, color: ink.soft }, label),
-  h('div', { flex: 1, height: 22, gap: 4 },
-    h('div', { width: `${Math.max(0.4, Math.min(100, value / of * 100))}%`, height: 22, background: '#2340e0', borderRadius: 5 }),
-    h('div', { flex: 1, height: 22, borderRadius: 5, backgroundImage: 'repeating-linear-gradient(-45deg, #e0343b 0px, #e0343b 5px, #fbd9da 5px, #fbd9da 10px)' })),
-  h('div', { width: 120, justifyContent: 'flex-end', fontSize: 27, fontWeight: 800 }, dollars(value)));
+/** The cut coin of the screens, web/src/components/coin.tsx: the area of the striped slice is the haircut. */
+function coin(kept: number, size: number): Node {
+  const { kept: rest, cut } = coinParts(1 - kept);
+  const edge = (path: string, fill: string) => Array.from({ length: 12 }, (_, index) => 6 - index / 2)
+    .map((depth) => `<path d="${path}" transform="translate(${-depth} ${depth})" fill="${fill}"/>`).join('');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-122 -122 244 244"><defs><pattern id="s" width="11" height="11" patternUnits="userSpaceOnUse"><rect width="11" height="11" fill="${ink.cutSoft}"/><rect width="5.5" height="11" fill="${ink.cut}"/></pattern></defs><g transform="rotate(-45)">${
+    rest && `${edge(rest, ink.keptEdge)}<path d="${rest}" fill="${ink.kept}"/>`}${cut && `<g transform="translate(9 0)">${edge(cut, ink.cutEdge)}<path d="${cut}" fill="url(#s)"/></g>`}</g></svg>`;
+  return { type: 'img', props: { src: `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`, width: size, height: size } };
+}
 
-interface CardModel { headline: string; dek: string | null; post: string[]; hero: Node; body: Node; note: string }
+/** One row of a money comparison: what a sale returns, drawn to the size of the sale. */
+const moneyRow = (label: string, value: number, of: number) => h('div', { alignItems: 'center', gap: 20, height: 40 },
+  h('div', { width: 290, fontSize: 21, color: ink.soft }, label),
+  h('div', { flex: 1, height: 16, gap: 4 },
+    h('div', { width: `${Math.max(0.4, Math.min(100, value / of * 100))}%`, height: 16, background: ink.kept, borderRadius: 4 }),
+    h('div', { flex: 1, height: 16, borderRadius: 4, backgroundImage: `repeating-linear-gradient(-45deg, ${ink.cut} 0px, ${ink.cut} 4px, ${ink.cutSoft} 4px, ${ink.cutSoft} 8px)` })),
+  h('div', { width: 110, justifyContent: 'flex-end', fontSize: 25, fontWeight: 800 }, dollars(value)));
+
+interface CardModel { headline: string; dek: string | null; post: string[]; plate: Node; body: Node | null; note: string }
 
 /** What the card and its X draft say. Null when the case has no such evidence. */
 export function shareModel(view: TokenCase, topic: ShareTopic): CardModel | null {
   const { exitCase: read, token, flow, who } = view;
   const seed = `${token.mint}|${read.asOf}|${topic}`;
   const ticker = Array.from(token.symbol.trim() || token.mint.slice(0, 6)).slice(0, 16).join('');
-  const hue = verdictHue[read.verdict];
   const slots: Slots = { ...constants, ticker: slot.ticker(ticker) };
   const stamp = say('SNAPSHOT', 'x_post', { as_of: slot.time(read.asOf) }, seed);
-  const big = (value: string, label: string, tone = hue) => h('div', { flexDirection: 'column', gap: 4 },
-    h('div', { fontSize: 25, color: ink.soft }, label), h('div', { fontFamily: 'Bricolage', fontSize: 156, fontWeight: 700, letterSpacing: -6, lineHeight: 1, color: tone }, value));
+  const big = (label: string, value: string, under: Node | null = null, tone = ink.text) => h('div', { flexDirection: 'column' },
+    h('div', { fontSize: 25, color: ink.soft }, label),
+    h('div', { fontFamily: 'Bricolage', fontSize: 150, fontWeight: 700, letterSpacing: -4, lineHeight: 1, marginTop: 6, color: tone }, value), under);
 
   if (topic === 'exit') {
     const now = read.now.returnUsd;
@@ -113,8 +125,12 @@ export function shareModel(view: TokenCase, topic: ShareTopic): CardModel | null
         { text: say('POST_EXIT_LIMIT', 'x_post', post, seed), required: true },
         { text: stamp, required: true },
       ]),
-      hero: big(`${formatSlot(slot.pct(haircutOf(read.now))!)} haircut`, `Selling ${dollars(read.now.saleUsd)} of $${ticker.toUpperCase()} returns ${dollars(now)}`, '#d0242b'),
-      body: h('div', { flexDirection: 'column', gap: 6 },
+      plate: h('div', { flex: 1, alignItems: 'center', justifyContent: 'space-between' },
+        big(`Sell ${dollars(read.now.saleUsd)} of $${ticker.toUpperCase()}, get back an estimated`, dollars(now),
+          h('div', { fontFamily: 'Bricolage', fontSize: 34, fontWeight: 700, letterSpacing: -0.6, marginTop: 14 },
+            h('span', { color: ink.loss, marginRight: 9 }, `${formatSlot(slot.pct(haircutOf(read.now))!)} haircut,`), h('span', {}, `${dollars(read.now.saleUsd - now)} does not come back`))),
+        coin(now / read.now.saleUsd, 246)),
+      body: then == null && !read.baseline ? null : h('div', { flexDirection: 'column' },
         then == null ? null : moneyRow(`${Math.round(read.before!.hours)}h earlier`, then, read.now.saleUsd),
         moneyRow('At this snapshot', now, read.now.saleUsd),
         read.baseline ? moneyRow(`Median of ${read.baseline.pools} active pools`, read.baseline.medianUsd, read.now.saleUsd) : null),
@@ -130,8 +146,8 @@ export function shareModel(view: TokenCase, topic: ShareTopic): CardModel | null
       h('div', { height: 26, background: ink.line, borderRadius: 5 }, h('div', { width: `${Math.max(0.4, value / max * 100)}%`, height: 26, borderRadius: 5, background: color })));
     return {
       headline: line, dek: flow.text[1] ?? null, post: fitPost([{ text: line, required: true }, { text: stamp, required: true }]),
-      hero: big(plain(formatSlot(slot.change(flow.change)!)), `$${ticker.toUpperCase()} main pool reserve in ${Math.round(flow.hours)}h`),
-      body: h('div', { flexDirection: 'column', gap: 16 }, bar('Earlier reading', flow.reserveBefore, '#8b93a3'), bar('At this snapshot', flow.reserveNow, hue)),
+      plate: big(`$${ticker.toUpperCase()} main pool reserve in ${Math.round(flow.hours)}h`, plain(formatSlot(slot.change(flow.change)!)), null, flow.change < 0 ? ink.loss : ink.kept),
+      body: h('div', { flexDirection: 'column', gap: 16 }, bar('Earlier reading', flow.reserveBefore, '#8b93a3'), bar('At this snapshot', flow.reserveNow, ink.kept)),
       note: say('SHARE_RESERVE_NOTE', 'notice', {}, seed) ?? '',
     };
   }
@@ -144,9 +160,9 @@ export function shareModel(view: TokenCase, topic: ShareTopic): CardModel | null
   return {
     headline: line, dek: null,
     post: fitPost([{ text: line, required: true }, { text: say('SHARE_TRADES_THROUGH', 'x_post', { to: slot.time(who.window.to) }, seed), required: false }, { text: stamp, required: true }]),
-    hero: big(plain(formatSlot(slot.pct(lead.share)!)), `of $${ticker.toUpperCase()} volume came from ${groups[lead.key].phrase}`),
+    plate: big(`Of $${ticker.toUpperCase()} volume, from ${groups[lead.key].phrase}`, plain(formatSlot(slot.pct(lead.share)!)), null, groups[lead.key].color),
     body: h('div', { flexDirection: 'column', gap: 8 },
-      h('div', { height: 172, position: 'relative', background: ink.panel, borderRadius: 8 },
+      h('div', { height: 172, position: 'relative', border: `1px solid ${ink.line}`, borderRadius: 14 },
         h('div', { position: 'absolute', left: '50%', width: 1, height: 172, background: ink.line }),
         ...points.map((point) => {
           const radius = 3 + 9 * Math.sqrt(point.volume / high);
@@ -165,16 +181,17 @@ async function render(read: ExitCase, model: CardModel): Promise<Buffer> {
   const [avatar, icon] = await Promise.all([loadBrandAvatar(), coverIcon(read.image)]);
   const draw = async (token: string | null) => {
     // Satori adds padding to a fixed width, so the margins come from an inset inner box.
-    const tree = h('div', { width: 1200, height: 675, position: 'relative', fontFamily: 'Inter', color: ink.text, background: '#ffffff' }, h('div', { position: 'absolute', left: 56, top: 40, width: 1088, height: 601, flexDirection: 'column' },
+    const tree = h('div', { width: 1200, height: 675, position: 'relative', fontFamily: 'Inter', color: ink.text, background: '#ffffff' }, h('div', { position: 'absolute', left: 48, top: 34, width: 1104, height: 611, flexDirection: 'column' },
       h('div', { alignItems: 'center', gap: 14 },
-        token ? { type: 'img', props: { src: token, width: 52, height: 52, style: { borderRadius: 26 } } } : null,
-        h('div', { padding: '7px 16px', borderRadius: 8, fontSize: 22, fontWeight: 800, color: '#ffffff', background: hue }, verdictName[read.verdict]),
-        h('div', { marginLeft: 'auto', alignItems: 'center', gap: 11, fontSize: 21, fontWeight: 800 },
+        token ? { type: 'img', props: { src: token, width: 44, height: 44, style: { borderRadius: 22 } } } : null,
+        h('div', { fontSize: 25, fontWeight: 800 }, `$${(read.symbol.trim() || read.mint.slice(0, 6)).slice(0, 16).toUpperCase()}`),
+        h('div', { fontSize: 23, fontWeight: 600, color: hue }, verdictName[read.verdict]),
+        h('div', { marginLeft: 'auto', alignItems: 'center', gap: 11 },
           { type: 'img', props: { src: avatar, width: 34, height: 34 } }, h('div', { fontFamily: 'Bricolage', fontWeight: 700, fontSize: 29, letterSpacing: -0.8 }, 'Haircut'))),
-      h('div', { marginTop: 26 }, model.hero),
-      model.dek ? rich(model.dek, { fontSize: 25, color: ink.soft, lineHeight: 1.25, marginTop: 14 }) : null,
-      h('div', { flexDirection: 'column', marginTop: 'auto' }, model.body),
-      h('div', { marginTop: 20, paddingTop: 16, borderTop: `1px solid ${ink.line}`, justifyContent: 'space-between', gap: 24, fontSize: 16, color: ink.muted },
+      h('div', { marginTop: 20, padding: '20px 40px', borderRadius: 28, background: ink.plate, ...(model.body ? {} : { flex: 1 }) }, model.plate),
+      model.dek ? rich(model.dek, { fontSize: 21, color: ink.soft, lineHeight: 1.25, marginTop: 16 }) : null,
+      model.body ? h('div', { flexDirection: 'column', marginTop: 'auto' }, model.body) : null,
+      h('div', { marginTop: 14, paddingTop: 12, borderTop: `1px solid ${ink.line}`, justifyContent: 'space-between', gap: 24, fontSize: 15, color: ink.soft },
         h('div', { flex: 1, minWidth: 0 }, `${read.asOf.slice(0, 16).replace('T', ' ')} UTC · ${model.note}`),
         h('div', { color: ink.text, fontWeight: 600, flexShrink: 0 }, 'Powered by CoinGecko API'))));
     const svg = await satori(tree as never, { width: 1200, height: 675, fonts: await loadFonts() });

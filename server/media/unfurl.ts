@@ -36,7 +36,7 @@ export function unfurlHtml({ title, description, image, target, origin }: Unfurl
 <meta name="twitter:description" content="${d}">
 <meta name="twitter:image" content="${escape(img.href)}">
 <meta http-equiv="refresh" content="0; url=${escape(url)}">
-</head><body style="font-family:system-ui,sans-serif;background:#f5f6f8;color:#12151d;padding:24px">
+</head><body style="font-family:system-ui,sans-serif;background:#ffffff;color:#0c1022;padding:24px">
 <p>${t}</p><p>${d}</p><p><a style="color:#2340e0" href="${escape(url)}">Open the evidence in Haircut</a></p>
 </body></html>`;
 }

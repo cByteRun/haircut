@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { cn } from '@/lib/utils';
+import { coinParts, coinRadius } from '@shared/coin';
 
 /**
  * One sale as a coin, the shape of the logo: the slice is the haircut, and its area is the exact share that does not
@@ -9,34 +10,9 @@ import { cn } from '@/lib/utils';
 /** The blade meets the coin this long after the press. The dollars start to fall on the same beat. */
 export const impactMs = 520;
 
-const R = 100;
+const R = coinRadius;
 /** The edge is the face repeated close enough together to read as solid. */
 const edgeSteps = Array.from({ length: 12 }, (_, index) => 6 - index / 2);
-
-/** Distance from the centre to the cut that leaves `share` of the disc beyond it. */
-function cutAt(share: number) {
-  if (share <= 0) return R;
-  if (share >= 1) return -R;
-  let low = 0;
-  let high = 2 * Math.PI;
-  for (let step = 0; step < 40; step++) {
-    const angle = (low + high) / 2;
-    if ((angle - Math.sin(angle)) / (2 * Math.PI) < share) low = angle; else high = angle;
-  }
-  return R * Math.cos((low + high) / 4);
-}
-
-/** The two parts of the disc, with the cut facing right. Rotated by -45° they match the logo. */
-export function coinParts(share: number) {
-  const d = cutAt(share);
-  const h = Math.sqrt(Math.max(0, R * R - d * d));
-  const disc = `M${-R} 0A${R} ${R} 0 1 1 ${R} 0A${R} ${R} 0 1 1 ${-R} 0Z`;
-  return {
-    d, h,
-    kept: share <= 0 ? disc : share >= 1 ? '' : `M${d} ${h}A${R} ${R} 0 ${share < 0.5 ? 1 : 0} 1 ${d} ${-h}Z`,
-    cut: share >= 1 ? disc : share <= 0 ? '' : `M${d} ${-h}A${R} ${R} 0 ${share > 0.5 ? 1 : 0} 1 ${d} ${h}Z`,
-  };
-}
 
 export interface CoinProps {
   /** Share that comes back, 0 to 1. */

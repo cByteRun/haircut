@@ -7,7 +7,7 @@ export const shareTopics = {
 } as const;
 export type ShareTopic = keyof typeof shareTopics;
 
-export const shareCoverVersion = 11;
+export const shareCoverVersion = 12;
 /** X post budget shared by the server, which assembles the lines, and the share dialog, which adds the footer and page link. */
 export const xLimit = 280;
 export const xFooter = 'Powered by CoinGecko API @coingecko_api\nhttps://www.coingecko.com/en/api';
