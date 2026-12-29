@@ -4,7 +4,7 @@
  * pool's own program, which the executed sales confirm to the lamport.
  *
  *   node scripts/pool-accuracy.ts                                      score the stored reading
- *   node scripts/pool-accuracy.ts --write                              store the result in validation/pools/result.json
+ *   node scripts/pool-accuracy.ts --write                              store the result in validation/pools/result.json and points.json
  *   node --env-file-if-exists=.env scripts/pool-accuracy.ts --collect  read the pools again: CoinGecko and, within a second,
  *                                                                      the pool accounts from the Solana RPC
  */
@@ -37,7 +37,8 @@ export function paidUsd({ quoteHeld, quoteVirtual }: Pick<PoolRead, 'quoteHeld' 
   return Math.min(saleUsd * quote / (quote + saleUsd), Math.max(0, quoteHeld) * usd);
 }
 
-export function report({ readAt, solUsd: market, picked, pools }: Reading) {
+/** Every pool with its estimate and how far the reserves on chain are from it. */
+function score({ solUsd: market, pools }: Reading) {
   // The estimate gets the price a snapshot would take; the payout is valued at the market price of that hour.
   const solUsd = solPrice(pools.map(({ quote, quoteUsd, trades24h }) => ({ metrics: { solUsd: quote === 'SOL' ? quoteUsd : null, trades: { h24: trades24h } } })));
   const scored = pools.flatMap((pool) => {
@@ -47,6 +48,16 @@ export function report({ readAt, solUsd: market, picked, pools }: Reading) {
     const usd = pool.quote === 'SOL' ? market : pool.quoteUsd;
     return [{ dex, traded: (pool.trades24h ?? 0) > 0, cut: haircutOf(sale)!, miss: (sale.returnUsd - paidUsd(pool, usd, plan.saleUsd)) / plan.saleUsd }];
   });
+  return { scored, solUsd };
+}
+
+/** The pools behind `poolCheck` as dots for the chart: the haircut shown and the one the reserves on chain give, in percent. */
+export const poolPoints = (reading: Reading) => score(reading).scored.filter(({ dex, traded, cut }) => dex === 'pumpswap' && traded && cut >= plan.from)
+  .map(({ cut, miss }) => [cut, cut + miss].map((share) => Number((share * 100).toFixed(3)))).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+
+export function report(reading: Reading) {
+  const { readAt, solUsd: market, picked, pools } = reading;
+  const { scored, solUsd } = score(reading);
   const group = (list: typeof scored) => {
     const misses = list.map(({ miss }) => miss).sort((a, b) => a - b);
     return { pools: list.length, within: misses.filter((miss) => Math.abs(miss) <= plan.within).length, median: misses.length ? Number(misses[misses.length >> 1].toFixed(6)) : null };
@@ -152,5 +163,8 @@ if (import.meta.main) {
   if (process.argv.includes('--collect')) await collect();
   const result = report(readPools());
   console.log(JSON.stringify(result, null, 2));
-  if (process.argv.includes('--write')) writeFileSync(`${poolsDir}result.json`, JSON.stringify(result, null, 2) + '\n');
+  if (process.argv.includes('--write')) {
+    writeFileSync(`${poolsDir}result.json`, JSON.stringify(result, null, 2) + '\n');
+    writeFileSync(`${poolsDir}points.json`, JSON.stringify(poolPoints(readPools())) + '\n');
+  }
 }

@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { methodology as m } from '../shared/methodology.ts';
-import { comparedCsv, officialOut, parseSales, percentile, plan, readSales, report, salesDir, score, unexplained } from '../scripts/sales-accuracy.ts';
+import { missed } from '../web/src/components/proof';
+import { comparedCsv, salePoints, officialOut, parseSales, percentile, plan, readSales, report, salesDir, score, unexplained } from '../scripts/sales-accuracy.ts';
 
 /** The estimate against executed sales: the stored export, and the published numbers rebuilt from it. */
 const { sales, price, readings, cashback } = readSales();
@@ -56,6 +57,15 @@ describe('The comparison', () => {
     const csv = readFileSync(`${salesDir}compared.csv`, 'utf8');
     expect(csv).toBe(comparedCsv(sales, price, readings));
     expect(csv.trim().split('\n').length - 1).toBe(m.salesCheck.sales);
+  });
+
+  it('draws the same sales, with the same misses', () => {
+    const points: number[][] = JSON.parse(readFileSync(`${salesDir}points.json`, 'utf8'));
+    expect(points).toEqual(salePoints(sales, price, readings));
+    for (const { from, to, sales: n, within } of m.salesCheck.groups) {
+      const group = points.filter(([shown]) => shown >= from * 100 && (shown < to * 100 || to === 1));
+      expect([group.length, group.filter((point) => !missed(point)).length]).toEqual([n, within]);
+    }
   });
 
   it('publishes the numbers the script computes', () => {

@@ -3,6 +3,7 @@ import type { CasesView } from '../shared/types.ts';
 import { xLength, xLimit } from '../shared/share.ts';
 import { coinParts } from '../web/src/components/coin';
 import { guessPost, rounds } from '../web/src/components/guess';
+import { sizeAt, sliderStep } from '../web/src/components/sale';
 
 /** Area beyond the cut of a disc of radius 100, by integration, as a share of the disc. */
 function slice(d: number) {
@@ -23,6 +24,15 @@ describe('coin', () => {
   it('stays whole without a haircut and is all slice when nothing comes back', () => {
     expect(coinParts(0).cut).toBe('');
     expect(coinParts(1).kept).toBe('');
+  });
+});
+
+describe('sale slider', () => {
+  it('moves to a new size at every step and stays there', () => {
+    const steps = Array.from({ length: 41 }, (_, index) => 2 + index * sliderStep);
+    const sizes = steps.map(sizeAt);
+    expect([sizes[0], sizes[20], sizes[40]]).toEqual([100, 1000, 10000]);
+    sizes.forEach((size, index) => expect(Math.round((Math.log10(size) - 2) / sliderStep)).toBe(index));
   });
 });
 

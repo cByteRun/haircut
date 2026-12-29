@@ -29,7 +29,7 @@ Check it yourself: [every sale with its transaction](validation/sales/compared.c
 | Open | Your question | What you see |
 | --- | --- | --- |
 | **Explore Cases** | How bad can it get? | Real tokens where the same $1,000 sale lost the most in six hours |
-| **Token Case** | What if I sell this one? | $1,000 of DOOM returned $867, a 13% haircut. Type 5000 into **Your position**: $2,835, a 43% haircut. The transactions are linked below |
+| **Token Case** | What if I sell this one? | $1,000 of DOOM returned $867, a 13% haircut. Move **Your position** to $5,000: $2,835, a 43% haircut. A dot chart shows the real sales behind the estimate. The transactions are linked below |
 | **Wallet Exposure** | What is my wallet worth in cash? | Press **Try an example wallet**: dollars back for each position |
 | **How it works** | Why believe it? | The formula and both checks, with their misses |
 
@@ -37,7 +37,7 @@ Tokens change with every snapshot, so each figure carries its time. When an inpu
 
 | Explore Cases | Token Case | Wallet Exposure |
 | --- | --- | --- |
-| ![Explore Cases: a $1,000 sale of ELON returns $467, a 53% haircut](docs/screenshots/explore-cases.png) | ![Token Case for DOOM with the sale return, the baseline and a position calculator](docs/screenshots/token-case.png) | ![Wallet Exposure with the total a wallet would return and each position's verdict](docs/screenshots/wallet-exposure.png) |
+| ![Explore Cases: a $1,000 sale of ELON returns $467, a 53% haircut](docs/screenshots/explore-cases.png) | ![Token Case for DOOM: selling $1,000 returns $867, drawn as a coin with a 13% slice cut off, and a slider for the size of the sale](docs/screenshots/token-case.png) | ![Wallet Exposure: what a whole wallet would return, and each position as a coin cut to its haircut](docs/screenshots/wallet-exposure.png) |
 
 ## How CoinGecko API is used
 

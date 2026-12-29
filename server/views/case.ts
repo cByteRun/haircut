@@ -5,7 +5,7 @@ import { cg, num, solana, sourceMode } from '../coingecko.ts';
 import { stateShort } from '../copy/narratives.ts';
 import { say, slot } from '../copy/render.ts';
 import { classify } from '../lifecycle/classify.ts';
-import { baselineReturns, exitCase } from '../lifecycle/exit-cost.ts';
+import { baselineReturns, checkTexts, exitCase } from '../lifecycle/exit-cost.ts';
 import { tradeRow } from '../lifecycle/flow.ts';
 import { flowWindowOk, liquidityFlow } from '../lifecycle/liquidity.ts';
 import { whoTrades } from '../lifecycle/strip.ts';
@@ -183,6 +183,7 @@ export async function tokenCase(mint: string, snapshotId?: number): Promise<Toke
     meta: { ...await meta(snapshot), asOf },
     archived,
     exitCase: exitCase(token, flow, baselineReturns(rows, asOf), { asOf, snapshotId: snapshot?.id ?? null }),
+    checks: checkTexts(token.dex, `${token.mint}|${asOf}|exit-case`),
     token: caseToken(token),
     coingeckoId: stored?.coingeckoId ?? null,
     flow,

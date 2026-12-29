@@ -4,7 +4,8 @@ import { Wallet as WalletIcon } from 'lucide-react';
 import { Link } from 'react-router';
 import type { WalletExposure, WalletHolding } from '@shared/types';
 import { Empty, Marked, TokenAvatar } from '@/components/common';
-import { CutBar, haircut, money, SaleBar, VerdictBadge, CheckLink } from '@/components/exit';
+import { haircut, money, SaleBar, VerdictBadge, CheckLink } from '@/components/exit';
+import { Coin } from '@/components/coin';
 import { LoadingPanel } from '@/components/loading';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -34,19 +35,47 @@ function Holding({ holding }: { holding: WalletHolding }) {
   );
 }
 
+const coins = { most: 12, largest: 132, smallest: 34 };
+
+/** The positions as coins on one scale: the area is what a position is priced at, the slice is what a sale loses. */
+function Positions({ holdings }: { holdings: WalletHolding[] }) {
+  const priced = holdings.filter((holding) => holding.sale?.returnUsd != null && holding.valueUsd > 0);
+  const shown = priced.slice(0, coins.most);
+  if (shown.length < 2) return null;
+  const top = Math.max(...shown.map(({ valueUsd }) => valueUsd));
+  const width = (valueUsd: number) => coins.largest * Math.sqrt(valueUsd / top);
+  const raised = shown.some(({ valueUsd }) => width(valueUsd) < coins.smallest);
+  return (
+    <section>
+      <h2 className="text-[20px] font-semibold tracking-tight">Where the money stays</h2>
+      <p className="mt-1 max-w-[75ch] text-[13px] leading-relaxed text-muted-foreground">One coin is one position, and a larger coin is a larger position. The striped slice does not come back.{raised && ' The smallest coins are drawn larger than their size, so that you can see them.'}{shown.length < priced.length && ` The ${shown.length} largest losses of ${priced.length} positions.`}</p>
+      <ul className="mt-5 grid grid-cols-2 gap-x-3 gap-y-5 min-[480px]:grid-cols-3 sm:grid-cols-4 lg:grid-cols-6">{shown.map((holding) => (
+        <li key={holding.mint} className="min-w-0"><Link to={`/case/${holding.mint}`} className="group flex h-full flex-col items-center justify-end rounded-lg p-2 text-center transition-colors hover:bg-accent">
+          <Coin kept={holding.sale!.returnUsd! / holding.valueUsd} className="max-w-full" size={Math.max(coins.smallest, width(holding.valueUsd))} />
+          <span className="mt-2 block max-w-full truncate text-[14px] font-semibold group-hover:underline">{holding.symbol}</span>
+          <span className="text-[13px] num"><span className="font-medium text-[var(--dead)]">{money(holding.sale!.lossUsd)}</span> <span className="text-muted-foreground">of {money(holding.valueUsd)}</span></span>
+        </Link></li>))}</ul>
+    </section>
+  );
+}
+
 function Result({ data, label, onReset }: { data: WalletExposure; label: string; onReset: () => void }) {
   const { totals } = data;
   return (
     <div className="grid grid-cols-1 gap-6">
       <section aria-live="polite">
         <p className="text-[14px] text-muted-foreground">Wallet {label} <button type="button" onClick={onReset} className="ml-2 min-h-11 cursor-pointer text-primary hover:underline">Check another</button></p>
-        {totals.read > 0 && <><p className="mt-3 text-[15px] text-muted-foreground">Selling {totals.read} positions priced at {money(totals.valueUsd)} returns an estimated</p>
+        <div className="grid items-center gap-x-10 gap-y-4 sm:grid-cols-[minmax(0,1fr)_minmax(180px,280px)]">
+        {totals.read > 0 && <div className="min-w-0"><p className="mt-3 text-[15px] text-muted-foreground">Selling {totals.read} positions priced at {money(totals.valueUsd)} returns an estimated</p>
           <h1 className="mt-1 text-[clamp(3.8rem,2.6rem+6vw,7rem)] leading-[0.95] font-extrabold tracking-[-0.05em] num">{money(totals.returnUsd)}</h1>
-          <CutBar value={totals.returnUsd} of={totals.valueUsd} className="mt-5 h-5 max-w-[620px]" /><p className="mt-2 text-[14px] text-muted-foreground">Haircut <span className="font-semibold text-[var(--dead)]">{haircut({ saleUsd: totals.valueUsd, returnUsd: totals.returnUsd })}</span></p></>}
+          <p className="mt-3 font-display text-[clamp(1.25rem,1.05rem+0.9vw,1.75rem)] leading-tight font-bold text-[var(--dead)] num">{haircut({ saleUsd: totals.valueUsd, returnUsd: totals.returnUsd })} haircut</p></div>}
+        {totals.read > 0 && totals.valueUsd > 0 && <Coin kept={totals.returnUsd / totals.valueUsd} label={money(totals.valueUsd)} className="mx-auto w-[min(50vw,200px)] sm:w-full" />}
+        </div>
         <p className="mt-4 max-w-[62ch] text-[16px] leading-relaxed text-foreground/90">{totals.read > 0 ? <>{money(totals.lossUsd)} stays in the pools. </> : <><Marked text={data.headline} /> </>}<Marked text={data.body} /></p>
         {data.check && <div className="mt-3 max-w-[72ch] text-[13px] leading-relaxed text-muted-foreground"><p><Marked text={data.check} /></p><CheckLink /></div>}
         <dl className="mt-5 flex flex-wrap gap-x-8 gap-y-3">{data.verdicts.map((group) => <div key={group.verdict}><dt><VerdictBadge verdict={group.verdict} /></dt><dd className="mt-0.5 text-[15px] num"><strong className="text-[20px] font-semibold">{group.count}</strong> <span className="text-muted-foreground">{money(group.valueUsd)}</span></dd></div>)}</dl>
       </section>
+      <Positions holdings={data.holdings} />
       {data.holdings.length ? <section><h2 className="text-[20px] font-semibold tracking-tight">Positions, largest loss first</h2><ul className="panel mt-4 divide-y overflow-hidden">{data.holdings.map((holding) => <Holding key={holding.mint} holding={holding} />)}</ul></section> : <Empty>No position to show.</Empty>}
       <ul className="grid max-w-[85ch] gap-1 text-[12.5px] leading-relaxed text-muted-foreground">{data.notes.map((note) => <li key={note}><Marked text={note} /></li>)}</ul>
     </div>

@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import { CircleCheck, CircleHelp, ShieldAlert, ShieldCheck, ShieldQuestion, Skull, TrendingDown } from 'lucide-react';
 import { Link } from 'react-router';
-import { haircutOf, saleEstimate } from '@shared/exit-cost';
+import { haircutOf } from '@shared/exit-cost';
 import type { ExitCase, ExitStudy, SaleCheck, Verdict } from '@shared/types';
 import { Marked, TokenAvatar } from '@/components/common';
-import { Input } from '@/components/ui/input';
 import { useChartWidth } from '@/lib/chart-width';
 import { pct } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -158,31 +157,5 @@ export function CaseRow({ read }: { read: ExitCase }) {
           {read.baseline && <span className="mt-0.5 block num">Worse than {read.baseline.better} of {read.baseline.pools} active pools</span>}</span>
       </Link>
     </li>
-  );
-}
-
-const ladder = [100, 1000, 10000];
-
-/** The same formula for a size the reader types, computed in the browser: nothing is sent. */
-export function SaleCalculator({ read }: { read: ExitCase }) {
-  const [text, setText] = useState('5000');
-  const size = Math.min(1e9, Number(text.replace(/[^\d.]/g, '')) || 0);
-  if (read.now.returnUsd == null) return null;
-  const mine = size > 0 ? saleEstimate(read, size) : null;
-  return (
-    <div>
-      <label className="block text-[13px] font-medium" htmlFor="sale-size">Your position</label>
-      <div className="mt-1.5 flex items-center gap-2"><span aria-hidden="true" className="text-muted-foreground">$</span>
-        <Input id="sale-size" inputMode="decimal" value={text} onChange={(event) => setText(event.target.value)} className="h-11 max-w-[160px] text-[16px] num" autoComplete="off" /></div>
-      <p className="mt-3 text-[13px] text-muted-foreground" aria-live="polite">{mine?.returnUsd != null
-        ? <>returns <strong className="text-[22px] font-semibold text-foreground num">{money(mine.returnUsd)}</strong><br />a haircut of <span className="font-medium text-[var(--dead)]">{haircut(mine)}</span></> : 'Enter a size in dollars.'}</p>
-      <table className="mt-4 w-full text-[13px] num">
-        <thead><tr className="text-left text-muted-foreground"><th className="py-1 font-normal">Sell</th><th className="font-normal">Returns</th><th className="text-right font-normal">Haircut</th></tr></thead>
-        <tbody>{ladder.map((amount) => {
-          const sale = saleEstimate(read, amount);
-          return <tr key={amount} className="border-t"><td className="py-1.5">{money(amount)}</td><td className="font-medium">{money(sale.returnUsd)}</td><td className="text-right">{haircut(sale)}</td></tr>;
-        })}</tbody>
-      </table>
-    </div>
   );
 }

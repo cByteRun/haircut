@@ -126,7 +126,15 @@ export interface SaleEstimate {
 }
 
 /** How far executed sales back an estimate, with the generated sentence. */
-export interface SaleCheck { level: 'checked' | 'few' | 'none'; text: string }
+export interface SaleCheck {
+  level: 'checked' | 'few' | 'none';
+  /** The sentence also counts pools read on chain, so their chart belongs beside it. */
+  onChain: boolean;
+  text: string;
+}
+
+/** Generated: the check for each group of `salesCheck`, and for a sale outside it, so the page can follow the size a reader picks. */
+export interface SaleChecks { groups: string[]; outside: string }
 
 /** One token read as an exit case. */
 export interface ExitCase {
@@ -264,6 +272,7 @@ export interface TokenCase {
   /** Read from an earlier snapshot than the newest one. */
   archived: boolean;
   exitCase: ExitCase;
+  checks: SaleChecks;
   token: CaseToken;
   coingeckoId: string | null;
   flow: LiquidityFlow;

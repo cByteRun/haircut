@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { methodology as m } from '../../shared/methodology.ts';
-import type { ExitCase, ExitStudy, LiquidityFlow, SaleCheck, SaleEstimate, State, TokenRow, Verdict } from '../../shared/types.ts';
+import type { ExitCase, ExitStudy, LiquidityFlow, SaleCheck, SaleChecks, SaleEstimate, State, TokenRow, Verdict } from '../../shared/types.ts';
 import { constants } from '../copy/narratives.ts';
 import { say, slot, type Slots } from '../copy/render.ts';
 import { exitLevel } from '../exit.ts';
@@ -52,21 +52,33 @@ export function baselineReturns(rows: TokenRow[], asOf: string): number[] {
   return returnsOf(sample);
 }
 
+const share = (value: number) => `${Math.round(value * 100)}%`;
+type CheckGroup = (typeof m.salesCheck.groups)[number];
+const checkSlots = (group: CheckGroup | null): Slots => ({
+  check_all: slot.count(m.salesCheck.sales), check_points: slot.text(`${m.salesCheck.points * 100} percentage points`), check_sales: slot.count(group?.sales), check_within: slot.count(group?.within),
+  pool_within: slot.count(m.poolCheck.within), pool_n: slot.count(m.poolCheck.pools), check_size: slot.text(m.salesCheck.saleUsd.map((value) => `$${value.toLocaleString('en-US')}`).join(' to ')),
+  check_range: slot.text(group && (group.from === 0 ? `below ${share(group.to)}` : group.to === 1 ? `of ${share(group.from)} or more` : `of ${share(group.from)} to ${share(group.to)}`)),
+});
+
 /** The sentence beside an estimate: how executed sales with a like haircut turned out, and pools on chain for a large one. */
 function saleCheck({ dex, metrics }: TokenRow, sale: SaleEstimate, seed: string): SaleCheck | null {
   const check = checkOf(dex, sale);
   if (!check) return null;
   const { group, level } = check;
-  const share = (value: number) => `${Math.round(value * 100)}%`;
-  const slots: Slots = {
-    check_all: slot.count(m.salesCheck.sales), check_points: slot.text(`${m.salesCheck.points * 100} percentage points`), check_sales: slot.count(group?.sales), check_within: slot.count(group?.within),
-    pool_within: slot.count(m.poolCheck.within), pool_n: slot.count(m.poolCheck.pools),
-    check_range: slot.text(group && (group.from === 0 ? `below ${share(group.to)}` : group.to === 1 ? `of ${share(group.from)} or more` : `of ${share(group.from)} to ${share(group.to)}`)),
-  };
   const { poolCheck } = m;
   // Pools without a trade in 24h did worse, docs/ACCURACY.md#large-haircuts, so this sentence is not for them.
   const onChain = dex === poolCheck.dex && sale.saleUsd === poolCheck.saleUsd && haircutOf(sale)! >= poolCheck.from && metrics.trades?.h24! > 0;
-  return { level, text: [`EXIT_CHECK_${level.toUpperCase()}`, onChain ? 'EXIT_CHECK_POOLS' : null].map((code) => code && say(code, 'exit_case', slots, seed)).filter(Boolean).join(' ') };
+  return { level, onChain, text: [`EXIT_CHECK_${level.toUpperCase()}`, onChain ? 'EXIT_CHECK_POOLS' : null].map((code) => code && say(code, 'exit_case', checkSlots(group), seed)).filter(Boolean).join(' ') };
+}
+
+/** The same sentence for any size a reader picks: one for each group of `salesCheck`, and one for a sale outside its sizes or its DEX. */
+export function checkTexts(dex: string, seed: string): SaleChecks {
+  const { groups, few } = m.salesCheck;
+  const text = (code: string, group: CheckGroup | null) => say(code, 'exit_case', checkSlots(group), seed) ?? '';
+  return {
+    groups: groups.map((group) => text(group.sales < few ? 'EXIT_CHECK_FEW' : 'EXIT_CHECK_CHECKED', group)),
+    outside: text(dex === m.salesCheck.dex ? 'EXIT_CHECK_SIZE' : 'EXIT_CHECK_NONE', null),
+  };
 }
 
 /** One token as an exit case, with every sentence it shows. */

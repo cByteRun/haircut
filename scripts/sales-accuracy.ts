@@ -3,7 +3,7 @@
  *
  *   node scripts/sales-accuracy.ts                                      score the stored export
  *   node scripts/sales-accuracy.ts --write                              store the result in validation/sales/result.json and
- *                                                                       every compared sale in compared.csv
+ *                                                                       every compared sale in compared.csv and points.json
  *   node --env-file-if-exists=.env scripts/sales-accuracy.ts --collect  read what the export lacks: the hourly SOL price and token
  *                                                                       supply from CoinGecko, every reading of the sold
  *                                                                       pools that day from the public store (`git fetch
@@ -195,11 +195,16 @@ export function report(sales: Sale[], price: SolPrice, readings: Readings) {
   };
 }
 
+const comparedSales = (sales: Sale[], price: SolPrice, readings: Readings) => sales.filter((sale) => sale.tracked).map((sale) => ({ at: sale.at, ...score(sale, price, readings) }))
+  .filter((item) => item.shown != null && item.valueUsd >= plan.saleUsd[0] && item.valueUsd <= plan.saleUsd[1])
+  .sort((a, b) => a.shown! - b.shown! || (a.tx < b.tx ? -1 : 1));
+
+/** The same sales as dots for the chart: the haircut shown and the haircut the pool took, in percent. */
+export const salePoints = (sales: Sale[], price: SolPrice, readings: Readings) => comparedSales(sales, price, readings).map((item) => [item.shown!, item.returned].map((kept) => Number(((1 - kept) * 100).toFixed(3))));
+
 /** Every compared sale for a reader, the largest haircut shown first. */
 export function comparedCsv(sales: Sale[], price: SolPrice, readings: Readings) {
-  const rows = sales.filter((sale) => sale.tracked).map((sale) => ({ at: sale.at, ...score(sale, price, readings) }))
-    .filter((item) => item.shown != null && item.valueUsd >= plan.saleUsd[0] && item.valueUsd <= plan.saleUsd[1])
-    .sort((a, b) => a.shown! - b.shown! || (a.tx < b.tx ? -1 : 1));
+  const rows = comparedSales(sales, price, readings);
   const cents = (share: number, value: number) => (share * value).toFixed(2);
   return ['sold_at_utc,sale_usd,haircut_shown_percent,estimate_usd,pool_paid_usd,miss_points,seller_got_usd,pool,transaction',
     ...rows.map((item) => [new Date(item.at).toISOString().slice(0, 19), item.valueUsd.toFixed(2), ((1 - item.shown!) * 100).toFixed(2), cents(item.shown!, item.valueUsd), cents(item.returned, item.valueUsd),
@@ -292,5 +297,6 @@ if (import.meta.main) {
   if (process.argv.includes('--write')) {
     writeFileSync(`${salesDir}result.json`, JSON.stringify(result, null, 2) + '\n');
     writeFileSync(`${salesDir}compared.csv`, comparedCsv(sales, price, readings));
+    writeFileSync(`${salesDir}points.json`, JSON.stringify(salePoints(sales, price, readings)) + '\n');
   }
 }

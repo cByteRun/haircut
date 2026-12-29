@@ -51,10 +51,12 @@ export interface CoinProps {
   mark?: number | null;
   /** Turn of the slice in degrees while it flies. */
   spin?: number;
+  /** Width in pixels, for coins drawn to one scale. */
+  size?: number;
   className?: string;
 }
 
-export function Coin({ kept, apart = 1, lost = 1, label, sublabel, mark, spin = 0, className }: CoinProps) {
+export function Coin({ kept, apart = 1, lost = 1, label, sublabel, mark, spin = 0, size, className }: CoinProps) {
   const id = useId();
   const share = 1 - kept;
   const parts = coinParts(share);
@@ -70,7 +72,7 @@ export function Coin({ kept, apart = 1, lost = 1, label, sublabel, mark, spin = 
   const edge = (path: string, fill: string) => edgeSteps.map((depth) => <path key={depth} d={path} transform={`translate(${-depth} ${depth})`} style={{ fill }} />);
   const away = 9 * apart;
   return (
-    <svg viewBox="-128 -128 256 256" className={cn('block overflow-visible', className)} aria-hidden="true">
+    <svg viewBox="-128 -128 256 256" width={size} className={cn('block overflow-visible', className)} aria-hidden="true">
       <defs>
         <pattern id={`${id}s`} width="11" height="11" patternUnits="userSpaceOnUse"><rect width="11" height="11" style={{ fill: 'var(--cut-soft)' }} /><rect width="5.5" height="11" style={{ fill: 'var(--cut)' }} /></pattern>
         <clipPath id={`${id}k`}><path d={parts.kept || 'M0 0'} /></clipPath>

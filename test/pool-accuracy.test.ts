@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { methodology as m } from '../shared/methodology.ts';
-import { paidUsd, plan, poolsDir, readPools, report } from '../scripts/pool-accuracy.ts';
+import { missed } from '../web/src/components/proof';
+import { paidUsd, plan, poolPoints, poolsDir, readPools, report } from '../scripts/pool-accuracy.ts';
 import { officialOut, readSales } from '../scripts/sales-accuracy.ts';
 
 /** The estimate against reserves read on chain: the stored reading, and the published numbers rebuilt from it. */
@@ -31,6 +32,12 @@ describe('The published check', () => {
     expect(plan.within).toBe(m.salesCheck.points);
     expect(pools).toBeGreaterThanOrEqual(plan.minPools);
     expect(within / pools).toBeGreaterThanOrEqual(plan.share);
+  });
+
+  it('draws the same pools, with the same misses', () => {
+    const points: number[][] = JSON.parse(readFileSync(`${poolsDir}points.json`, 'utf8'));
+    expect(points).toEqual(poolPoints(readPools()));
+    expect([points.length, points.filter((point) => !missed(point)).length]).toEqual([m.poolCheck.pools, m.poolCheck.within]);
   });
 
   it('repeats those numbers in the documents', () => {
