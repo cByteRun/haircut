@@ -1,8 +1,7 @@
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router';
-import { tokenPulse } from '@shared/links';
 import type { TokenCase as Data } from '@shared/types';
 import { Empty, Marked, Section, stateColor, TokenAvatar } from '@/components/common';
-import { CaseBars, casePath, haircut, money, SaleCalculator, VerdictBadge } from '@/components/exit';
+import { CaseBars, casePath, haircut, money, SaleCalculator, VerdictBadge, CheckNote } from '@/components/exit';
 import { ExternalButtons } from '@/components/external';
 import { LoadingPanel } from '@/components/loading';
 import { Evidence, ReserveSection, TopWallets, WalletMap } from '@/components/pool';
@@ -48,9 +47,10 @@ function Case({ data, pinned }: { data: Data; pinned: boolean }) {
           <VerdictBadge verdict={read.verdict} className="text-[15px]" />
           {read.now.returnUsd == null
             ? <p className="mt-4 text-[40px] leading-none font-bold tracking-tight text-muted-foreground">Unavailable</p>
-            : <><p className="mt-4 text-[15px] text-muted-foreground">Selling {money(read.now.saleUsd)} returns</p>
+            : <><p className="mt-4 text-[15px] text-muted-foreground">Selling {money(read.now.saleUsd)} returns an estimated</p>
               <p className="mt-1 flex flex-wrap items-baseline gap-x-5"><span className="font-display text-[clamp(4.5rem,3rem+7vw,8rem)] leading-[0.92] font-extrabold tracking-[-0.045em]">{money(read.now.returnUsd)}</span>
-                <span className="font-display text-[clamp(1.4rem,1.1rem+1.2vw,2rem)] font-bold text-[var(--dead)]">{haircut(read.now)} haircut</span></p></>}
+                <span className="font-display text-[clamp(1.4rem,1.1rem+1.2vw,2rem)] font-bold text-[var(--dead)]">{haircut(read.now)} haircut</span></p>
+              {read.check && <CheckNote check={read.check} className="mt-4 max-w-[620px]" />}</>}
           <p className="mt-4 max-w-[60ch] text-[16px] leading-relaxed text-foreground/90"><Marked text={read.why} /></p>
           {read.now.returnUsd != null && <div className="mt-6 max-w-[620px]"><CaseBars read={read} /></div>}
           {read.compare && <p className="mt-4 text-[14px] text-foreground/85"><Marked text={read.compare} /></p>}
@@ -62,7 +62,6 @@ function Case({ data, pinned }: { data: Data; pinned: boolean }) {
       <TopWallets data={data} />
       <Evidence data={data} />
       <UnderTheHood data={data} />
-      <p className="text-[13px] text-muted-foreground">Deep methodology and cohort data: <a href={tokenPulse} target="_blank" rel="noreferrer" className="font-medium text-primary hover:underline">Token Pulse, the research lab</a></p>
     </div>
   );
 }

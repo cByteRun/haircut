@@ -1,7 +1,7 @@
 import { StrictMode, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createBrowserRouter, Navigate, RouterProvider, useLocation, useParams, useRouteError } from 'react-router';
+import { createBrowserRouter, Navigate, RouterProvider, useLocation, useRouteError } from 'react-router';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Shell } from '@/components/shell';
 import { Button } from '@/components/ui/button';
@@ -15,13 +15,6 @@ const landing = () => import('@/screens/Landing');
 // The two ways in: fetch the module alongside the shell instead of after the first render.
 if (location.pathname === '/') void landing().catch(() => undefined);
 if (location.pathname === '/cases') void cases().catch(() => undefined);
-
-/** Links to the former Token Autopsy screen keep their token, snapshot and card. */
-function OldCaseLink() {
-  const { mint } = useParams();
-  const { search, hash } = useLocation();
-  return <Navigate to={`/case${mint ? `/${mint}` : ''}${search}${hash}`} replace />;
-}
 
 function RouteLoadError() {
   const error = useRouteError();
@@ -66,7 +59,6 @@ const router = createBrowserRouter([
       { path: 'wallet', lazy: async () => ({ Component: (await import('@/screens/Wallet')).Wallet }) },
       { path: 'method', lazy: async () => ({ Component: (await import('@/screens/Method')).Method }) },
       { path: 'proof', element: <Navigate to="/method" replace /> },
-      { path: 'autopsy/:mint?', element: <OldCaseLink /> },
       { path: '*', element: <Navigate to="/cases" replace /> },
     ],
   },

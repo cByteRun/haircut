@@ -32,7 +32,7 @@ const between = (from: number, to: number, t: number) => {
 function Stage({ read, chapter, t }: { read: ExitCase; chapter: number; t: number }) {
   const { saleUsd } = read.now;
   const size = chapter === 0 ? small : chapter === 1 ? between(small, saleUsd, t) : chapter === 2 ? saleUsd : between(saleUsd, large, t);
-  const sale = size === saleUsd ? read.now : saleEstimate(read.dex, read.reserveUsd, size);
+  const sale = size === saleUsd ? read.now : saleEstimate(read, size);
   return (
     <div aria-hidden="true" className="panel p-4 sm:p-7">
       <div className="flex items-center justify-between gap-4 text-[14px]">
@@ -67,8 +67,8 @@ function Story({ read }: { read: ExitCase }) {
   const list = useRef<HTMLOListElement>(null);
   const { chapter, t } = useStory(list);
   const { now, before } = read;
-  const tiny = saleEstimate(read.dex, read.reserveUsd, small);
-  const big = saleEstimate(read.dex, read.reserveUsd, large);
+  const tiny = saleEstimate(read, small);
+  const big = saleEstimate(read, large);
   return (
     <section id="problem" aria-labelledby="problem-title" className="scroll-mt-20">
       <h2 id="problem-title" className={h2}><span className="block">Your balance is a price.</span> <span className="block">A sale is a different number.</span></h2>
@@ -127,6 +127,7 @@ const answers = [
 
 const facts = [
   ['An estimate', 'Worked out from the reserve CoinGecko reports for the main pool, before fees and routing. It is not a quote.'],
+  ['Checked, with gaps', 'It was compared with executed PumpSwap sales. Small haircuts held up. Large ones were compared with the reserves pools hold on Solana, not with sales. Each case says which it is.'],
   ['A reading, not a forecast', 'It describes the pool at the time shown. When an input is missing, the screen says unavailable.'],
   ['Read-only', 'A wallet address is never stored, logged or put in a URL. No signature or transaction is requested.'],
 ];

@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { CircleCheck, CircleHelp, Skull, TrendingDown } from 'lucide-react';
+import { CircleCheck, CircleHelp, ShieldAlert, ShieldCheck, ShieldQuestion, Skull, TrendingDown } from 'lucide-react';
 import { Link } from 'react-router';
 import { haircutOf, saleEstimate } from '@shared/exit-cost';
-import type { ExitCase, ExitStudy, Verdict } from '@shared/types';
+import type { ExitCase, ExitStudy, SaleCheck, Verdict } from '@shared/types';
 import { Marked, TokenAvatar } from '@/components/common';
 import { Input } from '@/components/ui/input';
 import { useChartWidth } from '@/lib/chart-width';
@@ -25,7 +25,29 @@ export function VerdictBadge({ verdict, className }: { verdict: Verdict; classNa
   return <span className={cn('inline-flex items-center gap-1.5 text-[13px] font-semibold whitespace-nowrap', className)} style={{ color }}><Icon aria-hidden="true" className="size-4" />{label}</span>;
 }
 
-export const haircut = (sale: { saleUsd: number; returnUsd: number | null }) => { const cut = haircutOf(sale); return cut == null ? 'unavailable' : pct(cut, cut > 0 && cut < 0.1 ? 1 : 0); };
+export const haircut = (sale: { saleUsd: number; returnUsd: number | null }) => { const cut = haircutOf(sale); return cut == null ? 'unavailable' : cut > 0 && cut < 0.0005 ? '<0.1%' : pct(cut, cut > 0 && cut < 0.1 ? 1 : 0); };
+
+const checks: Record<SaleCheck['level'], { label: string; color: string; icon: typeof Skull }> = {
+  checked: { label: 'Checked against real sales', color: 'var(--foreground)', icon: ShieldCheck },
+  few: { label: 'Barely checked', color: 'var(--draining)', icon: ShieldAlert },
+  none: { label: 'Not checked', color: 'var(--muted-foreground)', icon: ShieldQuestion },
+};
+
+/** Where every figure leads: the comparison with executed sales. */
+export function CheckLink({ children = 'See the check', className }: { children?: string; className?: string }) {
+  return <Link to="/method#accuracy" className={cn('inline-flex min-h-7 items-center font-medium text-primary hover:underline pointer-coarse:min-h-11', className)}>{children}</Link>;
+}
+
+/** How far executed sales back the figure above it. */
+export function CheckNote({ check, className }: { check: SaleCheck; className?: string }) {
+  const { label, color, icon: Icon } = checks[check.level];
+  return (
+    <div className={cn('grid grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 text-[13px] leading-relaxed', className)}>
+      <Icon aria-hidden="true" className="mt-0.5 size-[18px]" style={{ color }} />
+      <div><p className="text-muted-foreground"><strong className="font-semibold" style={{ color }}>{label}.</strong> <Marked text={check.text} /></p><CheckLink /></div>
+    </div>
+  );
+}
 
 /** One sale at full width: solid is what comes back, striped is the haircut the pool keeps. */
 export function CutBar({ value, of, className }: { value: number | null; of: number; className?: string }) {
@@ -34,12 +56,12 @@ export function CutBar({ value, of, className }: { value: number | null; of: num
   return <span aria-hidden="true" className={cn('flex gap-[3px]', className)}>{kept > 0.3 && <span className="block h-full rounded-[4px] bg-[var(--kept)]" style={{ width: `${kept}%` }} />}{kept < 99.7 && <span className="cut block h-full min-w-[3px] flex-1 rounded-[4px]" />}</span>;
 }
 
-/** A labelled sale: its return in dollars over its cut. */
-export function SaleBar({ label, value, of, strong }: { label: string; value: number | null; of: number; strong?: boolean }) {
+/** A labelled sale: its return in dollars over its cut, and with `cut` the haircut in percent. */
+export function SaleBar({ label, value, of, strong, cut }: { label: string; value: number | null; of: number; strong?: boolean; cut?: boolean }) {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-1.5 text-[13px]">
       <span className={strong ? 'font-medium' : 'text-muted-foreground'}>{label}</span>
-      <span className={cn('num', strong ? 'text-[17px] font-semibold' : 'font-medium')}>{money(value)}</span>
+      <span className={cn('num', strong ? 'text-[17px] font-semibold' : 'font-medium')}>{cut && value != null && <span className="mr-2 text-[13px] font-medium text-[var(--dead)]">{haircut({ saleUsd: of, returnUsd: value })} haircut</span>}{money(value)}</span>
       <CutBar value={value} of={of} className={cn('col-span-2', strong ? 'h-4' : 'h-2')} />
     </div>
   );
@@ -146,7 +168,7 @@ export function SaleCalculator({ read }: { read: ExitCase }) {
   const [text, setText] = useState('5000');
   const size = Math.min(1e9, Number(text.replace(/[^\d.]/g, '')) || 0);
   if (read.now.returnUsd == null) return null;
-  const mine = size > 0 ? saleEstimate(read.dex, read.reserveUsd, size) : null;
+  const mine = size > 0 ? saleEstimate(read, size) : null;
   return (
     <div>
       <label className="block text-[13px] font-medium" htmlFor="sale-size">Your position</label>
@@ -157,7 +179,7 @@ export function SaleCalculator({ read }: { read: ExitCase }) {
       <table className="mt-4 w-full text-[13px] num">
         <thead><tr className="text-left text-muted-foreground"><th className="py-1 font-normal">Sell</th><th className="font-normal">Returns</th><th className="text-right font-normal">Haircut</th></tr></thead>
         <tbody>{ladder.map((amount) => {
-          const sale = saleEstimate(read.dex, read.reserveUsd, amount);
+          const sale = saleEstimate(read, amount);
           return <tr key={amount} className="border-t"><td className="py-1.5">{money(amount)}</td><td className="font-medium">{money(sale.returnUsd)}</td><td className="text-right">{haircut(sale)}</td></tr>;
         })}</tbody>
       </table>

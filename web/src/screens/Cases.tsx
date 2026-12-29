@@ -2,7 +2,7 @@ import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router';
 import type { CasesView } from '@shared/types';
 import { Empty, Marked, Section, TokenAvatar } from '@/components/common';
-import { CaseBars, casePath, CaseRow, haircut, money, PoolStrip, VerdictBadge } from '@/components/exit';
+import { CaseBars, casePath, CaseRow, CheckNote, haircut, money, PoolStrip, VerdictBadge } from '@/components/exit';
 import { LoadingPanel } from '@/components/loading';
 import { TokenSearch } from '@/components/search';
 import { Button } from '@/components/ui/button';
@@ -18,9 +18,10 @@ function LeadCase({ read }: { read: CasesView['cases'][number] }) {
           <span className="flex min-w-0 items-center gap-2.5"><TokenAvatar image={read.image} symbol={read.symbol} mint={read.mint} size={30} /><span className="truncate text-[15px] font-semibold">${read.symbol.toUpperCase()}</span></span>
           <VerdictBadge verdict={read.verdict} />
         </div>
-        <p className="mt-6 text-[15px] text-muted-foreground">Selling {money(read.now.saleUsd)} returns</p>
+        <p className="mt-6 text-[15px] text-muted-foreground">Selling {money(read.now.saleUsd)} returns an estimated</p>
         <p className="mt-1 font-display text-[84px] leading-[0.95] font-extrabold tracking-[-0.045em] sm:text-[108px]">{money(read.now.returnUsd)}</p>
         <p className="mt-2 font-display text-[24px] font-bold text-[var(--dead)]">{haircut(read.now)} haircut</p>
+        {read.check && <CheckNote check={read.check} className="mt-5 max-w-[46ch]" />}
       </div>
       <div className="flex min-w-0 flex-col justify-between gap-6">
         <CaseBars read={read} />
@@ -48,6 +49,7 @@ export function Cases() {
   if (!data) return <Empty className="h-[300px]"><div className="space-y-3"><p>{error?.message ?? 'Cases unavailable.'}</p><Button variant="outline" onClick={() => void refetch()}>Try again</Button></div></Empty>;
   const { study, controls } = data;
   const [lead, ...rest] = data.cases;
+  const older = data.casesAt && data.meta.asOf && data.casesAt !== data.meta.asOf;
   return (
     <div className="grid grid-cols-1 gap-14 sm:gap-20">
       <section className="pt-2 sm:pt-8">
@@ -57,7 +59,8 @@ export function Cases() {
       </section>
       <section aria-labelledby="lead-title">
         <h2 id="lead-title" className="text-[clamp(1.5rem,1.2rem+1.1vw,2.1rem)] leading-tight font-bold tracking-[-0.025em]">How bad can it get?</h2>
-        <p className="mt-2 mb-5 max-w-[62ch] text-[15px] leading-relaxed text-muted-foreground">Real tokens where the same sale lost the most in about {data.hours} hours.</p>
+        <p className="mt-2 mb-5 max-w-[62ch] text-[15px] leading-relaxed text-muted-foreground">Real tokens where the same sale lost the most in about {data.hours} hours.
+          {older && <span className="block text-[13px] num">Cases from {dateTime(data.casesAt!)} UTC. The newest snapshot, {dateTime(data.meta.asOf!)} UTC, has no reading about {data.hours} hours before it to compare with.</span>}</p>
         {lead ? <LeadCase read={lead} /> : <Empty className="min-h-[300px]">No draining or dead pool has a reading six hours earlier yet. Cases appear when one does.</Empty>}
       </section>
       {study && (

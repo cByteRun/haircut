@@ -127,7 +127,7 @@ try {
       await evaluate('document.fonts.ready.then(() => true)');
       await sleep(900);
       if (name === 'wallet' && process.env.MOBILE_AUDIT_SAMPLE_WALLET === '1') {
-        await evaluate("[...document.querySelectorAll('main button')].find((button) => button.textContent.includes('$DOOM')).click()");
+        await evaluate("[...document.querySelectorAll('main button')].find((button) => button.textContent.includes('example wallet')).click()");
         await until(() => evaluate("!!document.querySelector('main ul.panel')"), 'The sample wallet did not load');
         await sleep(1500);
       }

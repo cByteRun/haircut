@@ -64,7 +64,9 @@ export function Shell() {
             <span className="font-display text-[20px] font-extrabold tracking-[-0.03em]">Haircut</span>
           </Link>
           <Tabs className="hidden h-full sm:ml-4 sm:flex" />
-          <Button variant="outline" onClick={() => setSearch(true)} className="-mr-2 ml-auto text-muted-foreground" aria-label="Search tokens"><Search /><span className="hidden md:inline">Search</span><kbd className="hidden font-mono text-[12px] lg:inline">Ctrl K</kbd></Button>
+          {/* Apart from the tabs: it explains the number on all three screens and is not a screen of its own. */}
+          <NavLink to="/method" className={({ isActive }) => cn('ml-auto inline-flex min-h-11 items-center text-[13px] font-medium whitespace-nowrap underline-offset-4 transition-colors hover:text-foreground hover:underline sm:text-[14px]', isActive ? 'text-foreground underline' : 'text-muted-foreground')}>How it works</NavLink>
+          <Button variant="outline" onClick={() => setSearch(true)} className="-mr-2 text-muted-foreground" aria-label="Search tokens"><Search /><span className="hidden md:inline">Search</span><kbd className="hidden font-mono text-[12px] lg:inline">Ctrl K</kbd></Button>
           <ThemeToggle />
         </div>
         <Tabs className="h-11 border-t sm:hidden" />
@@ -75,7 +77,7 @@ export function Shell() {
           <CoinGeckoAttribution labelClassName="" />
           <span className="inline-flex items-center gap-2"><SolanaMark className="h-3 w-4" /> Solana, read-only</span>
           <span className="num">{asOf ? <>Snapshot {dateTime(asOf)} UTC, {ago(asOf)}</> : 'Waiting for a snapshot'}</span>
-          <Link to="/method" className="inline-flex min-h-11 items-center font-medium text-foreground hover:underline sm:ml-auto">Method and validation</Link>
+          <Link to="/method" className="inline-flex min-h-11 items-center font-medium text-foreground hover:underline sm:ml-auto">How it works</Link>
         </div>
       </footer>
       <Dialog open={search} onOpenChange={setSearch}>

@@ -1,5 +1,5 @@
 /**
- * External links for a token, docs/ARCHITECTURE.md#shared-by-server-and-browser. One builder for every screen, so a link is either
+ * External links for a token. One builder for every screen, so a link is either
  * one that resolves to the token's own page or it is not offered.
  *
  * - GeckoTerminal: the main pool page only. Every pool Haircut stores came from a CoinGecko onchain pools response,
@@ -86,9 +86,6 @@ export function tokenLinks(mint: unknown, pool?: unknown, coingeckoId?: unknown)
     ...(cg ? [{ key: 'cg' as const, label: 'CoinGecko', short: 'Coin', href: cg, title: 'Coin page on CoinGecko', missing: null }] : []),
   ];
 }
-
-/** The research product the rules come from: survival study, state feed and forward tests. */
-export const tokenPulse = 'https://github.com/cByteRun/coingecko-long-tail-analytics';
 
 /** Characters of a pool address in the search index: 58^6 values, so two pools of a snapshot do not share one. */
 export const poolPrefix = 6;
