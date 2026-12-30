@@ -61,7 +61,7 @@ function sumOrNull(a: unknown, b: unknown) {
 /**
  * Main pool: the largest pool that traded in the last 24h, if its reserve is at least `mainPoolActiveShare` of the
  * largest reserve; otherwise the largest reserve. Idle pools can hold a large reserve while trading happens
- * elsewhere, and a dust pool with a few trades must not stand for the token. See docs/ARCHITECTURE.md#main-pool.
+ * elsewhere, and a dust pool with a few trades must not stand for the token. See docs/ARCHITECTURE.md#from-coingecko-to-the-screen.
  */
 export function mainPool<T extends PoolObservation>(pools: T[]): T | undefined {
   const reserve = (pool: PoolObservation) => pool.metrics.reserveUsd ?? 0;

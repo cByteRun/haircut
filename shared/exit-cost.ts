@@ -11,7 +11,7 @@ export const constantProduct = (dex: string) => (m.liquidityPools as readonly st
 export interface PricedPool { dex: string; reserveUsd: number | null; solUsd?: number | null }
 
 /**
- * Exit cost, docs/ARCHITECTURE.md#sale-and-haircut: tokens worth `saleUsd` sold into a balanced x·y=k pool. A pool prices
+ * Exit cost, docs/ACCURACY.md#the-formula: tokens worth `saleUsd` sold into a balanced x·y=k pool. A pool prices
  * against its quote side Q, so the sale returns S·Q/(Q+S). On most pools Q is half the reserve. PumpSwap adds a virtual
  * amount V that sets the price and is never paid out. CoinGecko counts half of it, so there Q is half the reserve plus V/2,
  * and the pool holds half the reserve less V/2, which is the most a sale can return. Fees are not included. Used by the

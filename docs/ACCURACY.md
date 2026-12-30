@@ -5,7 +5,7 @@
 | What you see | How far it holds |
 | --- | --- |
 | A haircut below 20% on PumpSwap | Checked on [real sales](#real-sales): 1,451 of 1,455 within 3 points |
-| A haircut of 20% or more, in a pool that trades | Checked on [pool reserves](#large-haircuts), not on sales: 169 of 183 |
+| A haircut of 20% or more, in a pool that trades | Within 3 points in 169 of 183 [pool comparisons](#large-haircuts) and 10 of 18 [later sales](#sales-made-later) |
 | A pool without trades for a day | Often wrong: the reported reserve can be out of date |
 | Another DEX | Not checked on sales |
 
@@ -63,7 +63,9 @@ The bar was 90% at 20% or more. PumpSwap pools that trade pass it with 92%. Toge
 
 ## Sales made later
 
-Both checks above helped to find the formula, so they cannot confirm it. A third one uses sales made after the formula was fixed. [plan.json](../validation/forward/plan.json) was written first, with the rules and the hash of the formula. It passes when at least 90% of sales with a haircut of 20% or more are within 3 pp, over at least 30 sales from 10 pools. It is scored once and published either way. **No result yet.**
+Both checks above helped to find the formula, so they cannot confirm it. A third one uses sales made after the formula was fixed. [plan.json](../validation/forward/plan.json) was written first, with the rules and the hash of the formula. It passes when at least 90% of sales with a haircut of 20% or more are within 3 pp, over at least 30 sales from 10 pools. **[Not enough data](../validation/forward/result.json) to decide.**
+
+The check recorded [627 sales](../validation/forward/sales.json) on December 29–30, 2026. Of these, 514 fell within the planned range of $100 to $5,000. Only 18 sales across 13 pools had an estimated haircut of at least 20%. Of those, 10 were within 3 pp and 8 missed. The largest miss was 83.83 pp. The sample fell short of 30 sales, so the check could neither pass nor fail.
 
 ## Check one yourself
 
@@ -79,7 +81,7 @@ The middle miss among the 59 sales with a haircut of 5% to 20%, picked by rank:
 ## What this does not show
 
 - **Holders who could not sell.** Only sales that went through are in the data, and some are made by bots.
-- **Other days and DEXes.** The sales are from one day on PumpSwap.
+- **Other days and DEXes.** The original sales and the later check each cover one day on PumpSwap.
 - **A pool that changes.** In the worst miss it had shrunk since its snapshot. With snapshots about five hours old, all 392 sales that still had a reading, from 33 pools, stayed within 3 pp, but only pools that lasted are in that count.
 - **Routes through other pools.** The sale goes into the main pool only: the largest one with trades in 24 hours.
 - **The future.** The estimate and the verdict describe the pool now, not its price later.

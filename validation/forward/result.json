@@ -1,0 +1,96 @@
+{
+ "plan": "17be43df9698984504d20304de061fa1bb8121623a818c6ad03dc788f0796fff",
+ "startsAt": "2026-12-29T16:53:40.744Z",
+ "endsAt": "2026-12-30T16:53:40.744Z",
+ "collected": {
+  "readings": 289,
+  "gaps": 0,
+  "sales": 102281,
+  "withoutFreshReading": 8121,
+  "large": 126,
+  "others": 50357,
+  "picked": 626,
+  "notReturned": 0,
+  "noEvent": 0
+ },
+ "methodology": "v0.15",
+ "read": 627,
+ "scored": 514,
+ "large": {
+  "sales": 18,
+  "pools": 13,
+  "within": 10,
+  "poolsWithin": 8,
+  "largestPool": 3,
+  "median": -0.005053,
+  "absMedian": 0.024999,
+  "worst": 0.838349,
+  "withinBefore": 11
+ },
+ "answer": "not enough data",
+ "solIsBase": {
+  "sales": 43,
+  "pools": 21,
+  "within": 43,
+  "poolsWithin": 21,
+  "largestPool": 4,
+  "median": -0.000003,
+  "absMedian": 0.000157,
+  "worst": 0.002931,
+  "withinBefore": 43
+ },
+ "groups": [
+  {
+   "from": 0,
+   "to": 0.05,
+   "sales": 396,
+   "pools": 86,
+   "within": 396,
+   "poolsWithin": 86,
+   "largestPool": 83,
+   "median": 0.000006,
+   "absMedian": 0.000094,
+   "worst": 0.003906,
+   "withinBefore": 396
+  },
+  {
+   "from": 0.05,
+   "to": 0.2,
+   "sales": 100,
+   "pools": 45,
+   "within": 89,
+   "poolsWithin": 41,
+   "largestPool": 18,
+   "median": -0.000432,
+   "absMedian": 0.006028,
+   "worst": 0.093635,
+   "withinBefore": 78
+  },
+  {
+   "from": 0.2,
+   "to": 0.5,
+   "sales": 13,
+   "pools": 11,
+   "within": 10,
+   "poolsWithin": 8,
+   "largestPool": 2,
+   "median": -0.001005,
+   "absMedian": 0.005053,
+   "worst": 0.179439,
+   "withinBefore": 8
+  },
+  {
+   "from": 0.5,
+   "to": 1,
+   "sales": 5,
+   "pools": 3,
+   "within": 0,
+   "poolsWithin": 0,
+   "largestPool": 2,
+   "median": -0.469816,
+   "absMedian": 0.469816,
+   "worst": 0.838349,
+   "withinBefore": 3
+  }
+ ]
+}

@@ -1,5 +1,5 @@
 /**
- * The estimate against sales made after its formula was fixed, docs/ARCHITECTURE.md#sales-after-the-formula-was-fixed.
+ * The estimate against sales made after its formula was fixed, docs/ACCURACY.md#sales-made-later.
  * The rules and the hash of the formula are written first, the sales come later, and they are scored once.
  *
  *   node scripts/forward-check.ts --freeze                          write validation/forward/plan.json; refuses when it exists

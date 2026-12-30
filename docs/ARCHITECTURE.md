@@ -35,6 +35,6 @@ Every CoinGecko call goes through [coingecko.ts](../server/coingecko.ts), which 
 | [web/src/lib/](../web/src/lib), [web/src/styles/](../web/src/styles) | Requests, formats, theme, colors and type. [main.tsx](../web/src/main.tsx) holds the routes | [api.ts](../web/src/lib/api.ts), [globals.css](../web/src/styles/globals.css) |
 | [api/](../api) | Entry point on Vercel | [index.ts](../api/index.ts) |
 | [scripts/](../scripts) | Collect once, check the accuracy, replay cases, audit the store and the screens | [sales-accuracy.ts](../scripts/sales-accuracy.ts), [pool-accuracy.ts](../scripts/pool-accuracy.ts), [forward-check.ts](../scripts/forward-check.ts) |
-| [validation/](../validation) | The evidence: executed sales, pools read on chain, the plan for later sales, frozen cases, controls | [compared.csv](../validation/sales/compared.csv) |
+| [validation/](../validation) | The evidence: executed sales, pools read on chain, the [plan](../validation/forward/plan.json), [sales](../validation/forward/sales.json) and [result](../validation/forward/result.json) of the later check, frozen cases, controls | [compared.csv](../validation/sales/compared.csv) |
 | [test/](../test) | Unit, API, security and document tests, and the published numbers rebuilt from their data | [docs.test.ts](../test/docs.test.ts) |
 | [.github/workflows/](../.github/workflows) | Takes a snapshot at most once in 300 minutes and deploys it | [snapshot.yml](../.github/workflows/snapshot.yml) |
