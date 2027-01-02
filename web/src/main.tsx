@@ -10,6 +10,10 @@ import './styles/globals.css';
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30000, refetchOnWindowFocus: false } } });
 
+// A prerendered page carries the snapshot it was drawn from: start from it, then ask for a newer one.
+const drawn = document.getElementById('cases-data')?.textContent;
+if (drawn) queryClient.setQueryData(['cases'], JSON.parse(drawn), { updatedAt: 0 });
+
 const cases = () => import('@/screens/Cases');
 const landing = () => import('@/screens/Landing');
 // The two ways in: fetch the module alongside the shell instead of after the first render.
@@ -64,10 +68,20 @@ const router = createBrowserRouter([
   },
 ]);
 
-createRoot(document.getElementById('root')!).render(
+const root = document.getElementById('root')!;
+const start = () => createRoot(root).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <TooltipProvider><RouterProvider router={router} /></TooltipProvider>
     </QueryClientProvider>
   </StrictMode>,
 );
+// The prerendered text stays until the screen's module is here, so it does not give way to a loading panel.
+if (!root.firstChild || router.state.initialized) start();
+else {
+  const stop = router.subscribe((state) => {
+    if (!state.initialized) return;
+    stop();
+    start();
+  });
+}

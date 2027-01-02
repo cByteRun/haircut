@@ -1,10 +1,11 @@
 import { ShieldAlert } from 'lucide-react';
+import { saleEstimate } from '@shared/exit-cost';
 import { solscanTx } from '@shared/links';
 import { methodology } from '@shared/methodology';
 import type { Verdict } from '@shared/types';
 import { Section } from '@/components/common';
 import { SolscanText } from '@/components/external';
-import { money, VerdictBadge } from '@/components/exit';
+import { haircut, money, VerdictBadge } from '@/components/exit';
 import { DotChart, TrustTable } from '@/components/proof';
 import { count, pct, shortAddress } from '@/lib/format';
 // The stored result of scripts/sales-accuracy.ts, so the page cannot differ from it.
@@ -139,6 +140,17 @@ function Later() {
   );
 }
 
+/** One round example, worked out by the product's own formula. */
+const example = { dex: 'raydium', reserveUsd: 20_000 };
+const worked = saleEstimate(example);
+
+/** What people ask before they know the word haircut. */
+const questions: [string, string][] = [
+  ['Why is my swap worth less than my wallet balance?', 'A wallet multiplies your tokens by the last price. That price holds for a tiny sale. Each token you sell lowers the price of the next one, so a real sale returns less. The smaller the pool, the larger the gap.'],
+  ['How do I calculate the price impact of a Solana sale?', `Take half of the pool reserve as Q and the sale as S. A Raydium pool with a ${money(example.reserveUsd)} reserve has Q = ${money(example.reserveUsd / 2)}. A sale of ${money(worked.saleUsd)} returns an estimated ${money(worked.returnUsd)} before fees: a ${haircut(worked)} haircut. The pool price itself falls ${pct(worked.priceDrop, 0)}, because the last token sold gets less than the first.`],
+  ['Why can’t I sell my Solana token for the price I see?', 'One reason is an empty pool: a sale is paid from what the pool holds, so a nearly empty pool pays little whatever the chart says. Haircut shows that part. It does not check the token itself, such as a frozen account, a transfer fee or a swap that fails.'],
+];
+
 export function Method() {
   return (
     <div className="grid grid-cols-1 gap-16 sm:gap-24">
@@ -158,6 +170,9 @@ export function Method() {
           <p className="mt-3 text-[16px] leading-relaxed">Active states already require {money(methodology.minLifecycleReserve)} of reserve, so a baseline pool cannot be empty. That limit is part of the rule.</p>
         </Section>
       </div>
+      <Section id="questions" title="Common questions">
+        <dl className="rows">{questions.map(([question, answer]) => <div key={question} className="grid gap-x-12 gap-y-1 py-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]"><dt className="text-[17px] font-semibold text-balance">{question}</dt><dd className="max-w-[62ch] text-[16px] leading-relaxed">{answer}</dd></div>)}</dl>
+      </Section>
       <Accuracy />
       <OnChain />
       <Later />

@@ -8,6 +8,7 @@ import { Coin, impactMs } from '@/components/coin';
 import { casePath, haircut, money } from '@/components/exit';
 import { Button } from '@/components/ui/button';
 import { attributedPost, dateTime } from '@/lib/format';
+import { origin } from '@/lib/pages';
 
 /** The hook: guess what a sale returns, sell, and watch the coin get cut. Real tokens, the product's own estimate. */
 
@@ -92,7 +93,7 @@ export function GuessGame({ list }: { list: Round[] }) {
   const back = list.reduce((sum, item) => sum + item.sale.returnUsd, 0);
   const paid = list.reduce((sum, item) => sum + item.sale.saleUsd, 0);
   const worst = list.reduce((low, item) => (item.sale.returnUsd / item.sale.saleUsd < low.sale.returnUsd / low.sale.saleUsd ? item : low));
-  const post = guessPost({ saleUsd, tokens: list.length, miss, worst }, new URL('/', location.origin).href);
+  const post = guessPost({ saleUsd, tokens: list.length, miss, worst }, `${origin}/`);
 
   return (
     <div className={layout}>

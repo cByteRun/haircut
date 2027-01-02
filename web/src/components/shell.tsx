@@ -9,6 +9,7 @@ import { TokenSearch } from '@/components/search';
 import { useCases, useSnapshotSync } from '@/lib/api';
 import { ago, dateTime } from '@/lib/format';
 import { scrollToHash } from '@/lib/scroll';
+import { titleOf } from '@/lib/pages';
 import { useTheme } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 
@@ -47,6 +48,7 @@ export function Shell() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
+  useEffect(() => { document.title = titleOf(pathname); }, [pathname]);
   const lastPath = useRef(pathname);
   useEffect(() => {
     const samePage = lastPath.current === pathname;
@@ -76,7 +78,7 @@ export function Shell() {
         <div className="mx-auto flex max-w-[1168px] flex-wrap items-center gap-x-6 gap-y-3 px-4 py-5 text-[13px] text-muted-foreground sm:px-6">
           <CoinGeckoAttribution labelClassName="" />
           <span className="inline-flex items-center gap-2"><SolanaMark className="h-3 w-4" /> Solana, read-only</span>
-          <span className="num">{asOf ? <>Snapshot {dateTime(asOf)} UTC, {ago(asOf)}</> : 'Waiting for a snapshot'}</span>
+          <span className="num">{asOf ? <>Snapshot {dateTime(asOf)} UTC{typeof window !== 'undefined' && `, ${ago(asOf)}`}</> : 'Waiting for a snapshot'}</span>
           <Link to="/method" className="inline-flex min-h-11 items-center font-medium text-foreground hover:underline sm:ml-auto">How it works</Link>
         </div>
       </footer>

@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "concurrently -k -n api,web -c green,magenta \"node --watch --env-file-if-exists=.env server/index.ts\" \"vite\"",
     "dev:portless": "concurrently -k -n api,web -c green,magenta \"API_PORT=8788 node --watch --env-file-if-exists=.env server/index.ts\" \"PORTLESS_PORT=1355 PORTLESS_HTTPS=0 API_PORT=8788 portless haircut vite\"",
-    "build": "vite build",
+    "build": "vite build && node scripts/prerender.ts",
     "start": "node --env-file-if-exists=.env server/index.ts",
     "snapshot": "node --env-file-if-exists=.env scripts/snapshot.ts",
     "cache:audit": "node --env-file-if-exists=.env scripts/cache-audit.ts",

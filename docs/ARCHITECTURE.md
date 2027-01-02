@@ -17,6 +17,8 @@ One row is one thing the reader sees, followed from the source to the test that 
 | **How far it was checked** | None | [methodology.ts](../shared/methodology.ts): `salesCheck`, `poolCheck`, `laterCheck` | [Method.tsx](../web/src/screens/Method.tsx), [proof.tsx](../web/src/components/proof.tsx): a dot for each sale or pool | [validation/](../validation) | The page, the documents and the scripts must give the same numbers |
 | **The sentence and the card** | None | [templates.ts](../server/copy/templates.ts), [render.ts](../server/copy/render.ts) | [share.tsx](../web/src/components/share.tsx) | [card.ts](../server/media/card.ts), `…/card.png` | [copy](../test/copy.test.ts), [unfurl](../test/unfurl.test.ts) |
 
+Search crawlers get the four main screens as finished HTML. [prerender.ts](../scripts/prerender.ts) writes them at build time from the newest snapshot, with a sitemap; titles are in [pages.ts](../web/src/lib/pages.ts), and [prerender](../test/prerender.test.ts) checks them. Any other address gets an empty page marked `noindex`.
+
 Every CoinGecko call goes through [coingecko.ts](../server/coingecko.ts), which holds the key, the pace and the cache. The browser talks to `/api` only.
 
 ## File map

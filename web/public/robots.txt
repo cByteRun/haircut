@@ -1,0 +1,8 @@
+# Every crawler may read the site, the search robots of AI assistants included.
+User-agent: *
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+Sitemap: https://haircut-phi.vercel.app/sitemap.xml
