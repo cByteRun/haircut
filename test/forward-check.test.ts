@@ -2,12 +2,13 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { methodology as m } from '../shared/methodology.ts';
-import { forwardDir, report, rules, scoreSale, type ForwardSale } from '../scripts/forward-check.ts';
+import { saleEstimate } from '../shared/exit-cost.ts';
+import { indexedSellEvents, forwardDir, report, rules, scoreSale, type ForwardSale } from '../scripts/forward-check.ts';
 import { laterMisses, laterRules } from '../web/src/lib/later.ts';
 
 /** The check on later sales: its scoring on synthetic sales, and, once it has run, the published result. */
 const solUsd = 50;
-const virtual = m.virtualReserve.sol * 1e9;
+const virtual = 17.58 * 1e9;
 /** A pool of 100 SOL held, read right, that is sold `share` of its tokens and pays by its own formula. */
 const sale = (pool: string, share: number, patch: Partial<ForwardSale> = {}): ForwardSale => {
   const [baseReserve, quoteHeld] = [1e12, 100e9];
@@ -32,6 +33,25 @@ describe('the score of a later sale', () => {
   });
 });
 
+it('reads both halves of the signed adjustment and retains the flattened instruction index', () => {
+  const event = Buffer.alloc(416);
+  Buffer.from('e445a52e51cb9a1d3e2f370aa503dc2a', 'hex').copy(event);
+  for (const offset of [24, 56, 64, 72]) event.writeBigUInt64LE(100n, offset);
+  event[128] = 1;
+  event.writeBigInt64LE(-25n, 400);
+  event.writeBigInt64LE(-1n, 408);
+  const encode = () => {
+    let raw = '';
+    for (let n = BigInt('0x' + event.toString('hex')); n; n /= 58n)
+      raw = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'[Number(n % 58n)] + raw;
+    return raw;
+  };
+  const valid = encode();
+  expect(indexedSellEvents(['', valid, valid]).map(e => [e.eventIndex, e.quoteVirtual])).toEqual([[1, -25], [2, -25]]);
+  event.writeBigInt64LE(1n, 408);
+  expect(indexedSellEvents([encode()])).toEqual([]);
+});
+
 const root = new URL(`../${forwardDir}/`, import.meta.url);
 describe.runIf(existsSync(new URL('result.json', root)))('the published result', () => {
   const read = (name: string) => readFileSync(new URL(name, root), 'utf8');
@@ -48,7 +68,7 @@ describe.runIf(existsSync(new URL('result.json', root)))('the published result',
     const { large, groups } = JSON.parse(read('result.json'));
     const { from, minSales, share } = JSON.parse(read('plan.json')).rules.large;
     expect(laterRules).toEqual({ from, minSales, share, within: rules.within });
-    expect(m.laterCheck).toEqual({ from, sales: large.sales, within: large.within });
+    expect(m.laterCheck).toEqual({ from, sales: large.sales, pools: large.pools, within: large.within });
     const accuracy = readFileSync('docs/ACCURACY.md', 'utf8');
     for (const { sales, pools, within, withinBefore } of groups) expect(accuracy).toContain(`| ${sales} | ${pools} | ${within} | ${withinBefore} |`);
     expect(accuracy).toContain(`${large.within} within 3 pp against ${large.withinBefore}`);
@@ -56,16 +76,22 @@ describe.runIf(existsSync(new URL('result.json', root)))('the published result',
 
     const scored = (JSON.parse(read('sales.json')) as ForwardSale[]).map((item) => {
       const [held, extra] = [item.quoteHeld / 1e9, item.quoteVirtual / 1e9];
-      return { ...item, ...scoreSale(item), extra, size: (2 * held + extra) * item.solUsd / item.reserveUsd, floor: m.virtualReserve.sol * item.solUsd };
+      return { ...item, ...scoreSale(item), extra, size: (2 * held + extra) * item.solUsd / item.reserveUsd, floor: 17.58 * item.solUsd };
     }).filter(({ valueUsd }) => valueUsd >= rules.saleUsd[0] && valueUsd <= rules.saleUsd[1]);
     const near = ({ miss }: { miss: number }) => Math.abs(miss) <= rules.within;
+    const replay = scored.map(s => ({ ...s, estimate: saleEstimate({ ...s, dex: 'pumpswap' }, s.valueUsd) }));
+    const issued = replay.filter(s => s.estimate.returnUsd != null);
+    expect([replay.length, new Set(replay.map(s => s.pool)).size, issued.length, issued.filter(near).length]).toEqual([514, 112, 511, 495]);
+    for (const s of issued) expect(s.estimate.returnUsd! / s.valueUsd).toBeCloseTo(1 - s.cut, 12);
+    const kept = issued.filter(s => s.cut >= from);
+    expect([kept.length, new Set(kept.map(s => s.pool)).size, kept.filter(near).length]).toEqual([15, 11, 10]);
     const misses = scored.filter((item) => item.cut >= from && !near(item));
-    const [without, changed] = [misses.filter(({ extra }) => Math.abs(extra) < 1), misses.filter(({ extra }) => Math.abs(extra) >= 1)];
-    expect({ noVirtual: without.length, changed: changed.length }).toEqual(laterMisses);
-    expect(without.every(({ reserveUsd, floor, cut }) => reserveUsd < floor && cut === 1)).toBe(true);
+    const [negative, changed] = [misses.filter(({ extra }) => extra < 0), misses.filter(({ extra }) => extra > 0)];
+    expect({ negative: negative.length, changed: changed.length }).toEqual(laterMisses);
+    expect(negative.every(({ reserveUsd, floor, cut }) => reserveUsd < floor && cut === 1)).toBe(true);
     expect(changed.every(({ size }) => Math.abs(size - 1) > 0.15)).toBe(true);
-    const quoted = scored.filter(({ solIsBase, extra }) => !solIsBase && Math.abs(extra) >= 1);
+    const quoted = scored.filter(({ solIsBase, extra }) => !solIsBase && extra > 0);
     const [steady, moved] = [quoted.filter(({ size }) => Math.abs(size - 1) < 0.15), quoted.filter(({ size }) => Math.abs(size - 1) >= 0.15)];
-    expect(accuracy).toContain(`${steady.filter(near).length} of ${steady.length} were within 3 pp. When it was further off, ${moved.filter(near).length} of ${moved.length}`);
+    expect(accuracy).toContain(`${steady.filter(near).length} of ${steady.length} were within 3 pp when the reserve differed by less than 15%. At larger differences, ${moved.filter(near).length} of ${moved.length}`);
   });
 });

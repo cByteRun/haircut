@@ -8,7 +8,7 @@ import { cgUncached, creditsPaused, num, sourceMode } from './coingecko.ts';
 import { constants } from './copy/narratives.ts';
 import { say, slot, type Slots } from './copy/render.ts';
 import { baselineReturns, exitCase } from './lifecycle/exit-cost.ts';
-import { liquidityFlow } from './lifecycle/liquidity.ts';
+import { flowWindowOk, liquidityFlow } from './lifecycle/liquidity.ts';
 import { latestSnapshot, meta, observationsNear } from './store.ts';
 import { currentRow, liveRow, NotFound } from './views/case.ts';
 import { rowsWithFlow } from './views/cases.ts';
@@ -71,7 +71,7 @@ export function pickHoldings(input: Balances) {
 
 type Picked = ReturnType<typeof pickHoldings>;
 /** A holding's token as read: its row, where it came from, and its Liquidity Flow. */
-export type Found = { row: TokenRow; source: 'snapshot' | 'live'; flow?: LiquidityFlow };
+export type Found = { row: TokenRow; source: 'snapshot' | 'live'; asOf?: string; flow?: LiquidityFlow };
 
 const verdictOrder: Record<Verdict, number> = { Dead: 0, Draining: 1, Healthy: 2, Unknown: 3 };
 
@@ -81,7 +81,7 @@ export function exposure(picked: Picked, found: Map<string, Found>, baseline: nu
     const hit = found.get(token.mint);
     if (!hit) return { mint: token.mint, symbol: token.symbol, name: token.name, image: null, valueUsd: token.valueUsd, source: 'none', case: null, sale: null, saleBefore: null };
     const { row, source, flow } = hit;
-    const read = exitCase(row, flow, baseline, { asOf: source === 'snapshot' ? info.asOf ?? readAt : readAt, snapshotId: source === 'snapshot' ? info.snapshotId ?? null : null });
+    const read = exitCase(row, flow, baseline, { asOf: source === 'snapshot' ? info.asOf ?? readAt : hit.asOf ?? readAt, snapshotId: source === 'snapshot' ? info.snapshotId ?? null : null });
     return {
       mint: token.mint, symbol: row.symbol || token.symbol, name: row.name || token.name, image: row.image, valueUsd: token.valueUsd, source, case: read,
       sale: saleEstimate(read, token.valueUsd),
@@ -131,11 +131,12 @@ export class WalletUnavailable extends Error {
 }
 
 /** Balances kept 10 minutes under a SHA-256 of the address, without the address itself. */
-const balancesCache = new LRUCache<string, Balances>({ max: 200, ttl: 10 * 60000 });
+type BalanceRead = { balances: Balances; readAt: string };
+const balancesCache = new LRUCache<string, BalanceRead>({ max: 200, ttl: 10 * 60000 });
 const needsKey = 'Wallet Exposure needs a CoinGecko Analyst key (COINGECKO_API).';
 const digest = (address: string) => createHash('sha256').update(address).digest('hex');
 
-async function balances(address: string): Promise<Balances> {
+async function balances(address: string): Promise<BalanceRead> {
   const id = digest(address);
   const hit = balancesCache.get(id);
   if (hit) return hit;
@@ -159,13 +160,15 @@ async function balances(address: string): Promise<Balances> {
       total_reserve_in_usd: b.total_reserve_in_usd, h24_price_change_percentage: b.h24_price_change_percentage,
     })),
   };
-  balancesCache.set(id, kept);
-  return kept;
+  const read = { balances: kept, readAt: new Date().toISOString() };
+  balancesCache.set(id, read);
+  return read;
 }
 
 /** The full check: CoinGecko balances, then each picked token from the latest snapshot or a live pool read. */
 export async function walletExposure(address: string): Promise<WalletExposure> {
-  const picked = pickHoldings(await balances(address));
+  const { balances: holdings, readAt } = await balances(address);
+  const picked = pickHoldings(holdings);
   if (!picked.read) throw new NotFound('CoinGecko lists no Solana holdings for this address.');
   const snapshot = await latestSnapshot();
   const [info, read] = await Promise.all([meta(snapshot), snapshot ? rowsWithFlow(snapshot) : { rows: [] as TokenRow[], flows: new Map<string, LiquidityFlow>() }]);
@@ -174,10 +177,11 @@ export async function walletExposure(address: string): Promise<WalletExposure> {
   const live: string[] = [];
   for (const { mint } of picked.toCheck) {
     const stored = observed.get(mint);
-    const current = stored && await currentRow(mint, stored);
+    const current = stored && await currentRow(mint, stored, snapshot?.asOf);
     if (current && !current.live) { found.set(mint, { row: current.row, source: 'snapshot', flow: read.flows.get(mint) }); continue; }
     try {
-      found.set(mint, { row: current?.row ?? await liveRow(mint), source: 'live' });
+      const { row, asOf } = current ?? await liveRow(mint);
+      found.set(mint, { row, source: 'live', asOf });
       live.push(mint);
     } catch (error) {
       if (!(error instanceof NotFound)) throw error;
@@ -189,10 +193,10 @@ export async function walletExposure(address: string): Promise<WalletExposure> {
     const earlier = await observationsNear(live, new Date(now.getTime() - m.liquidityFlow.hours * 3600000), m.liquidityFlow.toleranceHours * 3600000);
     for (const [mint, before] of earlier) {
       const hit = found.get(mint)!;
-      hit.flow = liquidityFlow(hit.row, { pool: hit.row.pool, dex: hit.row.dex, metrics: before.metrics, asOf: before.asOf }, now, `${mint}|${now.toISOString()}|liquidity`);
+      const at = new Date(hit.asOf!);
+      if (flowWindowOk(at, before.asOf)) hit.flow = liquidityFlow(hit.row, { pool: hit.row.pool, dex: hit.row.dex, metrics: before.metrics, asOf: before.asOf }, at, `${mint}|${hit.asOf}|liquidity`);
     }
   }
-  const readAt = new Date().toISOString();
   // The seed never carries the address itself.
   const seed = `${digest(address).slice(0, 16)}|${info.asOf ?? readAt}`;
   return exposure(picked, found, info.asOf ? baselineReturns(read.rows, info.asOf) : [], info, readAt, seed);

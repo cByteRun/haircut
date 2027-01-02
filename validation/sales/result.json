@@ -1,7 +1,7 @@
 {
   "day": "2026-12-18",
   "lastSale": "2026-12-18T15:08:59.000Z",
-  "methodology": "v0.15",
+  "methodology": "v0.16",
   "plan": {
     "saleUsd": [
       100,
@@ -26,24 +26,25 @@
     "sampled": 10000,
     "inRange": 5950,
     "withoutFreshSnapshot": 4493,
-    "compared": 1457,
-    "pools": 60
+    "unavailable": 1,
+    "compared": 1456,
+    "pools": 59
   },
   "beforeFees": {
     "median": 0.000004,
-    "p10": -0.000941,
+    "p10": -0.000931,
     "p90": 0.000512,
     "absMedian": 0.000092,
-    "absP90": 0.001814,
+    "absP90": 0.001812,
     "within": 1451,
-    "withinShare": 0.995882
+    "withinShare": 0.996566
   },
   "afterFees": {
     "median": 0.008472,
     "p10": 0.000585,
     "p90": 0.011599,
-    "absMedian": 0.00855,
-    "absP90": 0.01167
+    "absMedian": 0.00854,
+    "absP90": 0.011664
   },
   "fee": {
     "sales": 5950,
@@ -83,20 +84,20 @@
     {
       "from": 0.2,
       "to": 1,
-      "sales": 2,
-      "pools": 2,
+      "sales": 1,
+      "pools": 1,
       "within": 0,
-      "absMedian": 0.043907,
+      "absMedian": 0.256582,
       "worst": 0.256582
     }
   ],
   "byAge": [
     {
       "minutes": 0,
-      "sales": 1457,
-      "pools": 60,
+      "sales": 1456,
+      "pools": 59,
       "absMedian": 0.000092,
-      "absP90": 0.001814,
+      "absP90": 0.001812,
       "within": 1451
     },
     {
@@ -127,21 +128,21 @@
   "examples": [
     {
       "rank": "median",
-      "tx": "5JUvyMrzWMBrNyDD8Ut5mA3EpAGZpAAcwGyb94MFPbnWgLpJkTGYFbFp7dh7wWp99ikxmdV2M9Q9DHkJgrJ454eF",
-      "valueUsd": 252.261325,
-      "estimateUsd": 250.898567,
-      "paidUsd": 250.921826,
-      "receivedUsd": 248.66353,
+      "tx": "2pSvJYbGLGmRKPDZyxRaHyqFh3Tw2LjQ19skne7gNQgyN2CZVd2DpW41duTHA7wj771a2dVGmG3Nv125shE3hfhc",
+      "valueUsd": 335.090363,
+      "estimateUsd": 333.365203,
+      "paidUsd": 333.396097,
+      "receivedUsd": 331.562419,
       "miss": -0.000092
     },
     {
       "rank": "p90",
-      "tx": "59phEpsQfjkAwtPoQAuFZfTFfEmGrevq4VGzNvXf3wmURYCbmKWoaG5pGoUW7YyappzJg68b9YZDfcj9bs4dFdYU",
-      "valueUsd": 203.672552,
-      "estimateUsd": 198.984698,
-      "paidUsd": 199.354096,
-      "receivedUsd": 198.855711,
-      "miss": -0.001814
+      "tx": "4bnbwxn2FRpkb4FKxbi8AX7vKTFGYQFc41HvNRdvsnV23M5J7YGHQSzXfDQK3tDzu3AoLmCikSgoVPFbePN87p9U",
+      "valueUsd": 305.776539,
+      "estimateUsd": 295.330901,
+      "paidUsd": 295.885092,
+      "receivedUsd": 295.14538,
+      "miss": -0.001812
     },
     {
       "rank": "worst",

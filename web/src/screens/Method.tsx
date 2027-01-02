@@ -68,7 +68,7 @@ function Accuracy() {
           <ul className="mt-2 grid list-disc gap-1 pl-5 text-[14px] leading-relaxed">
             <li>Only sales that went through. Holders who could not sell are not in the data.</li>
             <li>One day and one DEX. The export ends at {accuracy.lastSale.slice(11, 16)} UTC.</li>
-            <li>{count(sales.withoutFreshSnapshot)} of {count(sales.inRange)} sampled sales in this size range had no snapshot fresh enough and are left out.</li>
+            <li>{count(sales.withoutFreshSnapshot)} of {count(sales.inRange)} sampled sales in this size range had no snapshot fresh enough and are left out. A further {sales.unavailable} had no usable balance estimate.</li>
             <li>Some of the sales are made by bots.</li>
             <li>A pool can change between the snapshot and the sale. In the worst miss it had shrunk since its snapshot.</li>
           </ul>
@@ -99,7 +99,7 @@ function OnChain() {
           </table>
           <p className="mt-4 flex gap-2.5 border-t pt-4 text-[14px] leading-relaxed"><ShieldAlert aria-hidden="true" className="mt-0.5 size-[18px] shrink-0 text-[var(--draining)]" /><span><strong className="font-semibold">A pool without trades can be out of date.</strong> Of {count(old.pools)} such pools with a haircut below {pct(rule.from, 0)}, only {count(old.within)} matched. The rest held far less than was reported.</span></p>
           <ul className="mt-4 grid list-disc gap-1 pl-5 text-[14px] leading-relaxed">
-            <li>Most PumpSwap pools have {methodology.virtualReserve.sol} virtual SOL, some have none. Every pool is read with that amount, and the counts include the misses.</li>
+            <li>Of {count(onChain.read)} pools, {count(onChain.estimated)} had an estimate. Missing inputs and nonpositive inferred balances are excluded.</li>
             <li>The split by trades was made after the reading, and the formula was changed after it.</li>
           </ul>
         </div>
@@ -116,11 +116,11 @@ const utcDay = (date: string) => new Date(date).toLocaleDateString('en-US', { mo
 function Later() {
   const { large } = later;
   return (
-    <Section id="later" title="Checked against later sales" note={`${count(later.scored)} PumpSwap sales in 24 hours to ${utcDay(later.endsAt)}, all made after the formula and the rules were fixed.`}>
+    <Section id="later" title="Later sales tested v0.15" note={`${count(later.scored)} PumpSwap sales in 24 hours to ${utcDay(later.endsAt)}, all made after the formula and the rules were fixed.`}>
       <div className="grid gap-x-16 gap-y-10 lg:grid-cols-2">
         <div className="min-w-0">
           <p className="text-[20px] font-semibold">{answers[later.answer]}</p>
-          <p className="mt-3 text-[16px] leading-relaxed">With an estimated haircut of {pct(laterRules.from, 0)} or more, {count(large.within)} of {count(large.sales)} sales were within {laterRules.within * 100} points. The rules asked for {pct(laterRules.share, 0)} of at least {laterRules.minSales} sales, so the check neither passed nor failed. It is scored once and stays as it is.</p>
+          <p className="mt-3 text-[16px] leading-relaxed">With an estimated haircut of {pct(laterRules.from, 0)} or more, {count(large.within)} of {count(large.sales)} sales across {large.pools} pools were within {laterRules.within * 100} points. The rules asked for {pct(laterRules.share, 0)} of at least {laterRules.minSales} sales, so the check neither passed nor failed. It is scored once and stays as it is.</p>
           <table className="mt-6 w-full text-[14px] num">
             <thead><tr className="text-left text-[13px] text-muted-foreground"><th scope="col" className="py-1.5 font-normal">Haircut shown</th><th scope="col" className="font-normal">Within {laterRules.within * 100} points</th><th scope="col" className="text-right font-normal">Worst miss</th></tr></thead>
             <tbody>{later.groups.map((group) => <tr key={group.from} className="border-t"><th scope="row" className="py-2 text-left font-normal">{range(group)}</th><td className="font-medium">{count(group.within)} of {count(group.sales)}</td><td className="text-right font-medium">{points(group.worst)}</td></tr>)}</tbody>
@@ -129,10 +129,10 @@ function Later() {
         <div className="min-w-0">
           <h3 className="text-[16px] font-semibold">Why {count(large.sales - large.within)} large sales missed</h3>
           <ul className="mt-2 grid list-disc gap-3 pl-5 text-[16px] leading-relaxed">
-            <li><strong className="font-semibold">{laterMisses.noVirtual} had no virtual SOL.</strong> The formula adds {methodology.virtualReserve.sol} virtual SOL to every PumpSwap pool. These pools had none, so it showed $0 back while they still paid.</li>
-            <li><strong className="font-semibold">{laterMisses.changed} had a changed reserve.</strong> The pool was not the size it had been 3 to 5 minutes earlier, when it was read.</li>
+            <li><strong className="font-semibold">{laterMisses.negative} had a negative adjustment.</strong> The old estimate showed $0 despite a payout. With the same readings, v0.16 shows unavailable. This replay cannot confirm accuracy on new sales.</li>
+            <li><strong className="font-semibold">{laterMisses.changed} had a reserve mismatch.</strong> The event and the reading taken 3 to 5 minutes earlier differed. The data cannot separate pool changes from reporting delays.</li>
           </ul>
-          <p className="mt-4 flex gap-2.5 border-t pt-4 text-[14px] leading-relaxed"><ShieldAlert aria-hidden="true" className="mt-0.5 size-[18px] shrink-0 text-[var(--draining)]" /><span><strong className="font-semibold">Treat a large haircut in a small pool as a rough guide.</strong> The formula before this one had {count(large.withinBefore)} of these {count(large.sales)} sales within {laterRules.within * 100} points.</span></p>
+          <p className="mt-4 flex gap-2.5 border-t pt-4 text-[14px] leading-relaxed"><ShieldAlert aria-hidden="true" className="mt-0.5 size-[18px] shrink-0 text-[var(--draining)]" /><span><strong className="font-semibold">Treat a large haircut in a small pool as a rough guide.</strong> The earlier v0.14 formula had {count(large.withinBefore)} of these {count(large.sales)} sales within {laterRules.within * 100} points.</span></p>
         </div>
       </div>
       <p className="mt-4 text-[13px]"><a className="inline-flex min-h-8 items-center text-primary hover:underline pointer-coarse:min-h-11" href={`${docs}ACCURACY.md#sales-made-later`}>The rules, every sale and the misses</a></p>
@@ -162,7 +162,7 @@ export function Method() {
       <div className="grid items-start gap-x-16 gap-y-12 lg:grid-cols-2">
         <Section title="What a sale returns">
           <p className="plate px-6 py-5 font-mono text-[16px] leading-loose max-sm:text-[14px]">return = S × Q ÷ (Q + S)<br />haircut = 1 − return ÷ S</p>
-          <p className="mt-3 text-[16px] leading-relaxed">S is the sale in dollars and Q is half of the pool reserve that CoinGecko reports. PumpSwap also counts {methodology.virtualReserve.sol} virtual SOL when it sets its price. They are added to Q, and since nobody can withdraw them, a sale never returns more than the pool really holds. On x·y=k pools, which are PumpSwap, Raydium and Raydium CPMM, this is an estimate before fees, so the seller gets less. On concentrated pools it is a rough guide. A token still on a launch curve is shown as unavailable.</p>
+          <p className="mt-3 text-[16px] leading-relaxed">S is the sale in dollars and Q is half of the pool reserve that CoinGecko reports. For PumpSwap, v0.16 adds half the dollar value of {methodology.virtualReserve.sol} SOL to Q and subtracts the same amount from half the reserve to estimate the payout limit. The actual adjustment can be negative. A limit at or below zero leaves the estimate unavailable. On x·y=k pools, which are PumpSwap, Raydium and Raydium CPMM, this is an estimate before fees, so the seller gets less. On concentrated pools it is a rough guide. A token still on a launch curve is shown as unavailable.</p>
           <p className="mt-3 text-[13px]"><a className="inline-flex min-h-8 items-center text-primary hover:underline pointer-coarse:min-h-11" href={`${docs}ACCURACY.md#check-one-yourself`}>The formula with a worked example</a></p>
         </Section>
         <Section title="The baseline">

@@ -19,6 +19,10 @@ One row is one thing the reader sees, followed from the source to the test that 
 
 Search crawlers get the four main screens as finished HTML. [prerender.ts](../scripts/prerender.ts) writes them at build time from the newest snapshot, with a sitemap; titles are in [pages.ts](../web/src/lib/pages.ts), and [prerender](../test/prerender.test.ts) checks them. Any other address gets an empty page marked `noindex`.
 
+A current PumpSwap Token Case on Analyst can request the same pool again after 15 minutes. [case.ts](../server/views/case.ts) checks the mint, pool, DEX and SOL quote. The estimate uses the response time, with a five-minute cache. The signals keep their snapshot time. A failed refresh leaves the dated snapshot in place. A pinned case keeps its original estimate. [Wallet Exposure](../server/wallet.ts) dates balances and each pool separately.
+
+[forward-v016.ts](../scripts/forward-v016.ts) records the plan and minimal evidence under `validation/forward-v016/`. The local SQLite journal under `data/forward-v016/` reserves attempts before dispatch. If the collector stops, resume the same plan with `node --env-file=.env scripts/forward-v016.ts --run --dir validation/forward-v016 --work data/forward-v016` on the original host. It requires the recorded runtime, file hashes and journal. Expired slots remain gaps. [score-v016.ts](../scripts/score-v016.ts) compares both formulas on the same inputs. [forward-check.ts](../scripts/forward-check.ts) still replays the original v0.15 result.
+
 Every CoinGecko call goes through [coingecko.ts](../server/coingecko.ts), which holds the key, the pace and the cache. The browser talks to `/api` only.
 
 ## File map

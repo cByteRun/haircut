@@ -14,8 +14,9 @@ import { cgUncached, solana } from '../server/coingecko.ts';
 import { latestSnapshot, rowsOf } from '../server/store.ts';
 import { normalizeList } from '../server/universe/pools.ts';
 import { solMint, solPrice } from '../server/universe/sol-price.ts';
-import { haircutOf, saleEstimate } from '../shared/exit-cost.ts';
-import { methodology } from '../shared/methodology.ts';
+import { haircutOf, saleEstimateV015 as saleEstimate } from '../shared/exit-cost.ts';
+// The completed v0.15 experiment retains its own parameters and scoring function.
+const methodology = { version: 'v0.15' };
 
 const option = (name: string, fallback: string) => { const at = process.argv.indexOf(name); return at < 0 ? fallback : process.argv[at + 1]; };
 export const forwardDir = option('--dir', 'validation/forward');
@@ -126,17 +127,48 @@ export function sellEvents(data: string[]): Paid[] {
     return [];
   });
 }
-async function rpc<T>(method: string, params: unknown[]): Promise<T | null> {
-  for (let attempt = 0; attempt < 8; attempt++) {
+async function rpc<T>(method: string, params: unknown[], attempts = 8): Promise<T | null> {
+  for (let attempt = 0; attempt < attempts; attempt++) {
     const answer: any = await fetch('https://api.mainnet-beta.solana.com', {
       method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(8000),
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
     }).then((response) => response.json()).catch(() => null);
     if (answer?.result) return answer.result;
-    await sleep(1500 * (attempt + 1));
+    if (attempt + 1 < attempts) await sleep(1500 * (attempt + 1));
   }
   return null;
 }
+const pumpProgram = 'pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA';
+
+/** The two Anchor discriminators precede the SellEvent fields. Only used for SOL as quote. */
+export function indexedSellEvents(data: string[]): (Paid & { eventIndex: number })[] {
+  return data.flatMap((raw, eventIndex) => {
+    if (!raw || raw.startsWith('1') || !/^[1-9A-HJ-NP-Za-km-z]+$/.test(raw)) return [];
+    const bytes = decode(raw);
+    if (bytes.length < 416 || bytes.subarray(0, 16).toString('hex') !== eventTag + '3e2f370aa503dc2a') return [];
+    const baseIn = bytes.readBigUInt64LE(24);
+    const baseReserve = bytes.readBigUInt64LE(56);
+    const quoteHeld = bytes.readBigUInt64LE(64);
+    const paid = bytes.readBigUInt64LE(72);
+    const quoteVirtual = (bytes.readBigInt64LE(408) << 64n) + bytes.readBigUInt64LE(400);
+    const effective = quoteHeld + quoteVirtual;
+    if (!baseReserve || !baseIn || effective <= 0n || effective > 0xffffffffffffffffn) return [];
+    return [{ eventIndex, pool: encode(bytes.subarray(128, 160)), solIsBase: false,
+      baseIn: Number(baseIn), baseReserve: Number(baseReserve), quoteHeld: Number(quoteHeld),
+      quoteVirtual: Number(quoteVirtual), paid: Number(paid) }];
+  });
+}
+
+/** One RPC attempt. Retain the flattened instruction index even for unrelated programs. */
+export async function indexedPayouts(tx: string) {
+  const found = await rpc<any>('getTransaction', [tx, { encoding: 'json', maxSupportedTransactionVersion: 1 }], 1);
+  const meta = found?.meta;
+  if (found?.transaction?.signatures?.[0] !== tx || meta?.err !== null || !Array.isArray(meta.innerInstructions)) return null;
+  const keys = [...found.transaction.message.accountKeys, ...meta.loadedAddresses?.writable ?? [], ...meta.loadedAddresses?.readonly ?? []];
+  return indexedSellEvents(meta.innerInstructions.flatMap((group: any) =>
+    group.instructions.map((ix: any) => keys[ix.programIdIndex] === pumpProgram ? ix.data : '')));
+}
+
 export async function payouts(tx: string): Promise<Paid[] | null> {
   const found = await rpc<any>('getTransaction', [tx, { encoding: 'json', maxSupportedTransactionVersion: 1 }]);
   return found && sellEvents(found.meta.innerInstructions.flatMap((inner: any) => inner.instructions).map(({ data }: { data: string }) => data));
@@ -148,6 +180,7 @@ export async function solSides(pools: string[]): Promise<{ pool: string; solIsBa
     const part = pools.slice(from, from + 100);
     const found = await rpc<any>('getMultipleAccounts', [part, { encoding: 'base64' }]);
     for (const [index, account] of (found?.value ?? []).entries()) {
+      if (account?.owner !== pumpProgram) continue;
       const bytes = Buffer.from(account?.data[0] ?? '', 'base64');
       const [base, quote] = [43, 75].map((at) => (bytes.length >= at + 32 ? encode(bytes.subarray(at, at + 32)) : null));
       if (base === solMint || quote === solMint) sides.push({ pool: part[index], solIsBase: base === solMint });

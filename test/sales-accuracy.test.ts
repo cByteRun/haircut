@@ -79,7 +79,7 @@ describe('The comparison', () => {
     expect(published.scale.usable).toBe(false);
     // The three linked sales are the ones at the published ranks.
     expect(published.examples.map((item: { miss: number }) => Math.abs(item.miss)).slice(0, 2)).toEqual([published.beforeFees.absMedian, published.beforeFees.absP90]);
-    expect(published.sales.compared + published.sales.withoutFreshSnapshot).toBe(published.sales.inRange);
+    expect(published.sales.compared + published.sales.withoutFreshSnapshot + published.sales.unavailable).toBe(published.sales.inRange);
   });
 });
 

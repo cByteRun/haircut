@@ -47,8 +47,9 @@ export function trackCoinGeckoRequests<T>(run: (counter: { requests: number }) =
   return usage.run(counter, run, counter);
 }
 
-const cache = new LRUCache<string, { value: unknown }>({ max: 2000 });
-const pending = new Map<string, Promise<unknown>>();
+type CachedRead = { value: unknown; asOf: string };
+const cache = new LRUCache<string, CachedRead>({ max: 2000 });
+const pending = new Map<string, Promise<CachedRead>>();
 
 /** Keep keyless requests serial; a key can overlap four reads while pacing their starts. */
 const lanes: Promise<unknown>[] = Array.from({ length: 4 }, () => Promise.resolve());
@@ -73,10 +74,10 @@ function pace() {
   return starts;
 }
 
-function enqueue(path: string, query: Query) {
+function enqueue(path: string, query: Query, analystOnce = false) {
   const lane = access() === 'keyless' ? 0 : nextLane++ % lanes.length;
   const params = { ...query };
-  const task = lanes[lane].then(() => request(path, params)).catch((error: unknown) => {
+  const task = lanes[lane].then(() => request(path, params, analystOnce)).catch((error: unknown) => {
     if (error instanceof CoinGeckoError) throw error;
     const status = error instanceof Coingecko.APIError ? error.status : undefined;
     throw new CoinGeckoError(status ?? 502, 'CoinGecko request failed.');
@@ -106,13 +107,13 @@ function creditsLeft() {
  * Visitors' reads stop while the credits kept for collection remain, so traffic cannot stop the snapshots. Asked of the
  * account, because hosted instances share no counter. Collection itself runs inside `trackCoinGeckoRequests` and is not held.
  */
-async function keepCreditsForCollection() {
+async function keepCreditsForCollection(requireKnown = false) {
   const left = await creditsLeft();
-  if (left != null && left < limits.creditsForCollection) throw new CoinGeckoError(503, creditsPaused);
+  if (left == null ? requireKnown : left < limits.creditsForCollection) throw new CoinGeckoError(503, creditsPaused);
 }
 export const creditsPaused = 'Live CoinGecko reads are paused until the monthly quota renews. Stored snapshots still open.';
 
-async function request(path: string, query: Query): Promise<unknown> {
+async function request(path: string, query: Query, analystOnce = false): Promise<unknown> {
   const scoped = solanaPath.test(path);
   const filtered = path === '/onchain/pools/megafilter' || walletBalancesPath.test(path);
   if ((!scoped && !filtered && path !== '/key')
@@ -122,11 +123,11 @@ async function request(path: string, query: Query): Promise<unknown> {
         || (/^networks?$/.test(name) && (name !== 'networks' || value !== 'solana' || path === '/key'))))) {
     throw new CoinGeckoError(400, 'CoinGecko market requests must be scoped to Solana.');
   }
-  if (access() === 'analyst' && path !== '/key' && !usage.getStore()) await keepCreditsForCollection();
+  if (access() === 'analyst' && path !== '/key' && !usage.getStore()) await keepCreditsForCollection(analystOnce);
   for (let attempt = 0; ; attempt++) {
     // Read again on each attempt: a refused key moves the request to the next access.
     const mode = access();
-    if (!scoped && mode !== 'analyst') throw new CoinGeckoError(403, 'This endpoint needs COINGECKO_API.');
+    if ((!scoped || analystOnce) && mode !== 'analyst') throw new CoinGeckoError(403, 'This endpoint needs COINGECKO_API.');
     await pace();
     const counter = usage.getStore();
     if (counter) counter.requests++;
@@ -143,6 +144,7 @@ async function request(path: string, query: Query): Promise<unknown> {
       return await response.json();
     } catch (error) {
       const status = (error as { status?: number }).status;
+      if (analystOnce) throw error;
       if (mode !== 'keyless' && keyRefused(error, path)) {
         refused.set(mode, Date.now() + 3600000);
         console.warn(`CoinGecko refused the ${mode} key (${status}). Using the next access for an hour.`);
@@ -169,24 +171,29 @@ export function cgUncached<T = any>(path: string, query: Query = {}): Promise<T>
   return enqueue(path, query) as Promise<T>;
 }
 
-/** Cached GET through the shared queue. */
-export function cg<T = any>(path: string, query: Query = {}, ttlMs = 10 * 60000): Promise<T> {
+/** One Analyst attempt. Tracked collectors check quota explicitly. Optional visitor reads require known credit. */
+export function cgAnalystOnce<T = any>(path: string, query: Query = {}): Promise<T> {
+  return enqueue(path, query, true) as Promise<T>;
+}
+
+/** Cached GET through the shared queue. Report the original read time even on a cache hit. */
+export async function cg<T = any>(path: string, query: Query = {}, ttlMs = 10 * 60000, onRead?: (asOf: string) => void): Promise<T> {
   const params = new URLSearchParams();
   for (const [name, value] of Object.entries(query)) if (value !== undefined) params.set(name, String(value));
   params.sort();
   const id = `${sourceMode()}|${path}?${params}`;
-  const hit = cache.get(id);
-  if (hit) return Promise.resolve(hit.value as T);
-  const running = pending.get(id);
-  if (running) return running as Promise<T>;
-  const task = enqueue(path, query)
-    .then((value) => {
-      cache.set(id, { value }, { ttl: ttlMs });
-      return value as T;
-    })
-    .finally(() => pending.delete(id));
-  pending.set(id, task);
-  return task;
+  let read = cache.get(id) ?? pending.get(id);
+  if (!read) {
+    read = enqueue(path, query).then((value) => {
+      const entry = { value, asOf: new Date().toISOString() };
+      cache.set(id, entry, { ttl: ttlMs });
+      return entry;
+    }).finally(() => pending.delete(id));
+    pending.set(id, read);
+  }
+  const { asOf, value } = await read;
+  onRead?.(asOf);
+  return value as T;
 }
 
 export function num(value: unknown): number | null {

@@ -16,11 +16,13 @@ The price on a chart holds only for a tiny sale. A real one moves its own pool, 
 
 | Check | Result |
 | --- | --- |
-| **Real sales** | In 1,451 of 1,457 executed PumpSwap sales the estimate was within 3 percentage points of what the pool paid, before fees |
-| **Large haircuts** | In 169 of 183 trading PumpSwap pools with a haircut of 20% or more, the reserves on Solana give the same answer within 3 points |
-| **Later sales** | **Not enough data.** For estimated haircuts of 20% or more, [10 of 18 sales across 13 pools](docs/ACCURACY.md#sales-made-later) were within 3 points. The [plan](validation/forward/plan.json) required at least 30 sales. [Why 8 missed](docs/ACCURACY.md#why-the-8-large-sales-missed) |
+| **Real sales** | In 1,451 of 1,456 executed PumpSwap sales the estimate was within 3 percentage points of what the pool paid, before fees |
+| **Large haircuts** | In 166 of 179 trading PumpSwap pools with a haircut of 20% or more, the reserves on Solana give the same answer within 3 points |
+| **Later sales** | **v0.15 had too few sales.** For estimated haircuts of 20% or more, [10 of 18 sales across 13 pools](docs/ACCURACY.md#sales-made-later) were within 3 points. The [plan](validation/forward/plan.json) required at least 30 sales. [Why 8 missed](docs/ACCURACY.md#why-the-8-large-sales-missed) |
 
-**Where it is weak.** Almost all of the original 1,457 sales had a haircut below 5%, and only 2 had 20% or more. They are from one day and one DEX. A small, busy pool can change within minutes of its reading. A pool without trades for a day can have an outdated reserve. The seller also pays a fee, 1.0% of the payout at the median.
+**Where it is weak.** Of the 1,457 sales with a recent reading, v0.16 issued 1,456 estimates across 59 pools. Just one estimate showed a haircut of at least 20%, and it missed. The original sales cover one day on PumpSwap. A small, busy pool can change within minutes of its reading. A pool without trades for a day can have an outdated reserve. The seller also pays a fee, 1.0% of the payout at the median.
+
+**What changed in v0.16.** When the estimated PumpSwap balance is zero or negative, Haircut shows unavailable. On the same 18 later sales, that removes three false $0 estimates. The same 10 sales were within 3 points. [See the limits of this replay](docs/ACCURACY.md#sales-made-later).
 
 Check it yourself: [every sale with its transaction](validation/sales/compared.csv), or [one sale worked out by hand](docs/ACCURACY.md#check-one-yourself).
 
@@ -46,6 +48,7 @@ CoinGecko supplies every market number in the product. `{solana}` is `/onchain/n
 | Endpoint | What it gives the reader |
 | --- | --- |
 | `{solana}/pools/multi/{pools}` | **The reserve, which decides the haircut**, read again each snapshot, so a drain is visible |
+| `{solana}/pools/{pool}` | A current PumpSwap case can refresh an older reserve. The estimate shows its own time |
 | `{solana}/tokens/{mint}/pools` | The main pool of a token now, when the newest snapshot does not hold it or follows a pool under $1,000 |
 | `{solana}/trending_pools`, `new_pools`, `/onchain/pools/megafilter` | The tokens each snapshot covers |
 | `{solana}/pools/{pool}/trades`, `/liquidity_events` | The transactions behind a case |
@@ -56,7 +59,7 @@ Token pages, holders and images come from CoinGecko too. [From CoinGecko to the 
 ## How Solana is used
 
 - **Proof.** The estimate is checked against executed PumpSwap sales and against the reserves in pool accounts on Solana.
-- **Pools.** The formula follows the pool type, and on PumpSwap it counts the program's [virtual reserve](docs/ACCURACY.md#the-virtual-reserve).
+- **Pools.** The formula follows the pool type, and on PumpSwap it approximates the program's [virtual reserve](docs/ACCURACY.md#the-virtual-reserve).
 - **Transactions.** Every trade behind a case opens on Solscan.
 - **Wallets.** Phantom, Solflare and Backpack share only the public address. Nothing is signed or stored.
 
@@ -78,7 +81,7 @@ Open `http://localhost:5173`. The first snapshot takes a few minutes, and cases 
 | `COINGECKO_DEMO_API`, free | Snapshots, cases and the formula. No Wallet Exposure |
 | None | The same from the slower public GeckoTerminal API |
 
-`pnpm test` also rebuilds the published numbers from their data.
+`pnpm test` also rebuilds the published numbers from their data. Preview the [v0.16 forward protocol](docs/ACCURACY.md#independent-check-for-v016) offline with `node scripts/forward-v016.ts --dry-run --dir validation/forward-v016 --work data/forward-v016`.
 
 ## Documents
 

@@ -170,7 +170,8 @@ export function report(sales: Sale[], price: SolPrice, readings: Readings) {
   }));
   return {
     day, lastSale: new Date(Math.max(...sales.map((sale) => sale.at))).toISOString(), methodology: methodology.version, plan,
-    sales: { trackedThatDay: tracked[0]?.stratumSales ?? 0, sampled: tracked.length, inRange: inRange.length, withoutFreshSnapshot: inRange.length - compared.length, compared: compared.length, pools },
+    sales: { trackedThatDay: tracked[0]?.stratumSales ?? 0, sampled: tracked.length, inRange: inRange.length, withoutFreshSnapshot: inRange.filter((item) => item.snapshotAt == null).length,
+      unavailable: inRange.filter((item) => item.snapshotAt != null && item.shown == null).length, compared: compared.length, pools },
     beforeFees: { ...beforeFees, within, withinShare: compared.length ? round(within / compared.length) : null },
     afterFees: spread(compared.map((item) => item.afterFees!)),
     fee: { sales: fees.length, pools: new Set(inRange.map((item) => item.pool)).size, median: round(fee), p10: round(percentile(fees, 0.1)), p90: round(percentile(fees, 0.9)),

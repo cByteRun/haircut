@@ -2308,7 +2308,7 @@
     "why": "3 of 5 signals fired: 24h volume is 48.1× the pool reserve; 100% of 24h wallets also traded in the last 6h; 7.4 trades per wallet in 24h. Manipulation not proven."
   },
   "expected": {
-    "methodology": "v0.15",
+    "methodology": "v0.16",
     "state": "Alive",
     "code": "STATE_ALIVE",
     "score": 2,
@@ -2322,9 +2322,9 @@
       "verdict": "Healthy",
       "returnUsd": 980.41,
       "beforeUsd": null,
-      "headline": "Selling $1,000 of $CRM returns $980 and moves the price down 3.9%.",
+      "headline": "Selling $1,000 of $CRM returns an estimated $980 and moves the price down 3.9%.",
       "why": "Healthy: the pool trades and $1,000 is 1.0% of its reserve. No earlier reading shows whether it is draining.",
-      "caveat": "Estimate from the main pool reserve, before swap fees. The median fee was 1.0% of the payout in 5,950 executed PumpSwap sales, so the seller gets less than shown. Routes through other pools are not included."
+      "caveat": "The estimate assumes a fixed adjustment to the reserve. It can be far off in small pools. The median fee was 1.0% of the payout in 5,950 executed PumpSwap sales, so the seller gets less than shown. Routes through other pools are not included."
     }
   }
 }
