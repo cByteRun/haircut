@@ -1,7 +1,8 @@
 import { solscanTx } from '../../shared/links.ts';
 import { methodology } from '../../shared/methodology.ts';
 import type { CaseToken, EvidenceItem, LiquidityEvent, TokenCase, TokenRow, Trade } from '../../shared/types.ts';
-import { cg, num, solana, sourceMode } from '../coingecko.ts';
+import { cg, cgAnalystOnce, num, solana, sourceMode } from '../coingecko.ts';
+import { readCache } from '../read-cache.ts';
 import { stateShort } from '../copy/narratives.ts';
 import { say, slot } from '../copy/render.ts';
 import { classify } from '../lifecycle/classify.ts';
@@ -12,7 +13,7 @@ import { whoTrades } from '../lifecycle/strip.ts';
 import { topTraders } from '../lifecycle/traders.ts';
 import { storedToken } from '../storage/store.ts';
 import { latestSnapshot, latestTokenSnapshot, meta, readingsOf, rowsOf, snapshotById, type Reading } from '../store.ts';
-import { mainPool, normalizeList } from '../universe/pools.ts';
+import { mainPool, normalizeList, normalizePool } from '../universe/pools.ts';
 
 /** State changes that the case page lists. */
 const timelineSteps = 8;
@@ -22,6 +23,7 @@ export class NotFound extends Error {}
 // Optional CoinGecko evidence may be queued behind snapshot collection.
 const evidenceWaitMs = 4500;
 const liquidityEventsRead = 50;
+const { cacheMinutes, refreshAfterMinutes } = methodology.estimateFreshness;
 
 async function optionalEvidence<T>(task: Promise<T>, fallback: T): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -36,29 +38,43 @@ async function optionalEvidence<T>(task: Promise<T>, fallback: T): Promise<T> {
 }
 
 /** A token outside the cohort is read live and classified without history. */
-export async function liveRow(mint: string): Promise<TokenRow> {
-  const list = normalizeList(await cg(`${solana}/tokens/${mint}/pools`, { include: 'base_token,dex', page: 1 }, 10 * 60000))
+export async function liveRow(mint: string) {
+  let asOf = new Date().toISOString();
+  const list = normalizeList(await cg(`${solana}/tokens/${mint}/pools`, { include: 'base_token,dex', page: 1 },
+    cacheMinutes * 60000, (at) => { asOf = at; }))
     .filter((pool) => pool.mint === mint);
   const main = mainPool(list);
   if (!main) throw new NotFound('No Solana pools for this mint.');
-  const now = new Date();
-  const result = classify(main.metrics, null, main.poolCreatedAt, now.getTime(), `${mint}|${now.toISOString().slice(0, 13)}`);
+  const result = classify(main.metrics, null, main.poolCreatedAt, Date.parse(asOf), `${mint}|${asOf.slice(0, 13)}`);
   const row: TokenRow = {
     mint, pool: main.pool, symbol: main.symbol, name: main.name, image: main.image, dex: main.dex,
     poolCreatedAt: main.poolCreatedAt, trendingRank: null, metrics: main.metrics, previousState: null, ...result, reason: '',
   };
   row.reason = stateShort(row);
-  return row;
+  return { row, asOf, live: true as const };
 }
 
 /**
  * The token's row now. A snapshot follows the pool it first saw, which can be a dust pool beside the real market, so a
- * stored pool under `minLifecycleReserve` stands for the token only when a live read names no other main pool.
+ * stored pool under `minLifecycleReserve` gives way to a newer reading even if the main pool hasn't changed.
  */
-export async function currentRow(mint: string, stored?: TokenRow): Promise<{ row: TokenRow; live: boolean } | null> {
-  if (stored && (stored.metrics.reserveUsd ?? 0) >= methodology.minLifecycleReserve) return { row: stored, live: false };
-  const now = await optionalEvidence<TokenRow | null>(liveRow(mint), null);
-  return now && now.pool !== stored?.pool ? { row: now, live: true } : stored ? { row: stored, live: false } : null;
+export async function currentRow(mint: string, stored?: TokenRow, storedAt?: Date) {
+  const fallback = stored ? { row: stored, live: false as const } : null;
+  if (stored && (stored.metrics.reserveUsd ?? 0) >= methodology.minLifecycleReserve) return fallback;
+  const now = await optionalEvidence(liveRow(mint), null);
+  return now && (now.row.pool !== stored?.pool || !storedAt || Date.parse(now.asOf) > storedAt.getTime()) ? now : fallback;
+}
+
+const recentPool = readCache<{ metrics: TokenRow['metrics']; asOf: string } | null>(500, cacheMinutes * 60000);
+
+/** normalizePool sets solUsd only for a SOL quote. Never borrow a price from the stored reading. */
+async function readSamePool(token: TokenRow) {
+  const response = await cgAnalystOnce(`${solana}/pools/${token.pool}`, { include: 'base_token,quote_token,dex' });
+  const pool = normalizePool(response.data, new Map());
+  if (!pool || pool.pool !== token.pool || pool.mint !== token.mint || pool.dex !== token.dex) return null;
+  const { reserveUsd, solUsd } = pool.metrics;
+  if (reserveUsd == null || reserveUsd < 0 || solUsd == null || solUsd <= 0) return null;
+  return { metrics: pool.metrics, asOf: new Date().toISOString() };
 }
 
 const caseToken = ({ mint, pool, symbol, name, image, state, score, signals, metrics }: TokenRow): CaseToken => ({
@@ -157,12 +173,12 @@ export async function tokenCase(mint: string, snapshotId?: number): Promise<Toke
   }
   let rows = snapshot ? await rowsOf(snapshot.id) : [];
   let observed: TokenRow | undefined = rows.find((row) => row.mint === mint);
-  let live: TokenRow | undefined;
+  let live: Awaited<ReturnType<typeof liveRow>> | undefined;
   if (snapshotId !== undefined) {
     if (!observed) throw new NotFound('Token is not in that snapshot.');
   } else {
-    const current = await currentRow(mint, observed);
-    if (current?.live) live = current.row;
+    const current = await currentRow(mint, observed, snapshot?.asOf);
+    if (current?.live) live = current;
     else if (!observed) {
       // CoinGecko did not answer in time: show the last stored reading under its own date, or wait for the live one.
       const last = await latestTokenSnapshot(mint);
@@ -172,13 +188,17 @@ export async function tokenCase(mint: string, snapshotId?: number): Promise<Toke
     }
     if (live) { snapshot = null; rows = []; observed = undefined; }
   }
-  const token = (live ?? observed)!;
-  const until = snapshot?.asOf ?? new Date();
+  const token = (live?.row ?? observed)!;
+  const until = snapshot?.asOf ?? new Date(live!.asOf);
   const asOf = until.toISOString();
   const archived = !!observed && snapshot?.id !== newest?.id;
   const seed = `${mint}|${asOf}`;
   const pro = sourceMode() === 'pro';
-  const [tradeRead, stored, holders, liquidityResponse] = await Promise.all([
+  const refresh = pro && snapshotId === undefined && observed && !archived && token.dex === methodology.virtualReserve.dex
+    && (token.metrics.reserveUsd ?? 0) >= methodology.minLifecycleReserve && Date.now() - until.getTime() > refreshAfterMinutes * 60000;
+  const [fresh, tradeRead, stored, holders, liquidityResponse] = await Promise.all([
+    // Cache failures too, so repeated visits during an outage do not spend more credits.
+    refresh ? recentPool(`${mint}|${token.pool}`, () => optionalEvidence(readSamePool(token), null)) : null,
     optionalEvidence<{ trades: Trade[]; read: TradeRead | null }>(tradesOf(token.pool, until, archived), { trades: [], read: null }),
     storedToken(mint),
     // Holders and liquidity events are read as they stand now, so a past snapshot goes without them.
@@ -201,11 +221,14 @@ export async function tokenCase(mint: string, snapshotId?: number): Promise<Toke
   const first = history[0];
   // The chart draws the Liquidity Flow window, so only its readings are sent.
   const reserves = history.filter((row) => flow.from && row.asOf >= new Date(flow.from) && row.metrics.pool === token.pool && row.metrics.reserveUsd != null);
+  const original = exitCase(token, flow, fresh ? [] : baselineReturns(rows, asOf), { asOf, snapshotId: snapshot?.id ?? null });
+  // State and verdict still describe the snapshot. Its baseline and six-hour movement don't belong to the new estimate.
+  const estimate = fresh ? exitCase({ ...token, metrics: fresh.metrics }, null, [], { asOf: fresh.asOf, snapshotId: null }) : original;
   return {
     meta: { ...await meta(snapshot), asOf },
     archived,
-    exitCase: exitCase(token, flow, baselineReturns(rows, asOf), { asOf, snapshotId: snapshot?.id ?? null }),
-    checks: checkTexts(token.dex, `${token.mint}|${asOf}|exit-case`),
+    exitCase: { ...estimate, verdict: original.verdict, why: original.why },
+    checks: checkTexts(token.dex, `${token.mint}|${estimate.asOf}|exit-case`),
     token: caseToken(token),
     coingeckoId: stored?.coingeckoId ?? null,
     flow,

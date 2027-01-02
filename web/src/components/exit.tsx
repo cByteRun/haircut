@@ -24,7 +24,7 @@ export function VerdictBadge({ verdict, className }: { verdict: Verdict; classNa
   return <span className={cn('inline-flex items-center gap-1.5 text-[13px] font-semibold whitespace-nowrap', className)} style={{ color }}><Icon aria-hidden="true" className="size-4" />{label}</span>;
 }
 
-export const haircut = (sale: { saleUsd: number; returnUsd: number | null }) => { const cut = haircutOf(sale); return cut == null ? 'unavailable' : cut > 0 && cut < 0.0005 ? '<0.1%' : pct(cut, cut > 0 && cut < 0.1 ? 1 : 0); };
+export const haircut = (sale: { saleUsd: number; returnUsd: number | null }) => { const cut = haircutOf(sale); return cut == null ? 'unavailable' : cut >= 0.995 && sale.returnUsd! > 0 ? '>99%' : cut > 0 && cut < 0.0005 ? '<0.1%' : pct(cut, cut > 0 && cut < 0.1 ? 1 : 0); };
 
 const checks: Record<SaleCheck['level'], { label: string; color: string; icon: typeof Skull }> = {
   checked: { label: 'Checked against real sales', color: 'var(--foreground)', icon: ShieldCheck },
@@ -70,7 +70,7 @@ export function CaseBars({ read }: { read: ExitCase }) {
   return (
     <div className="grid gap-5">
       {read.before && <SaleBar label={`${Math.round(read.before.hours)}h earlier`} value={read.before.sale.returnUsd} of={read.now.saleUsd} />}
-      <SaleBar strong label="At this snapshot" value={read.now.returnUsd} of={read.now.saleUsd} />
+      <SaleBar strong label={read.snapshotId == null ? 'At this reading' : 'At this snapshot'} value={read.now.returnUsd} of={read.now.saleUsd} />
       {read.baseline && <SaleBar label={`Median of ${read.baseline.pools} active Solana pools`} value={read.baseline.medianUsd} of={read.now.saleUsd} />}
     </div>
   );

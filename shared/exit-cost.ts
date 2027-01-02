@@ -11,24 +11,45 @@ export const constantProduct = (dex: string) => (m.liquidityPools as readonly st
 export interface PricedPool { dex: string; reserveUsd: number | null; solUsd?: number | null }
 
 /**
- * Exit cost, docs/ARCHITECTURE.md#sale-and-haircut: tokens worth `saleUsd` sold into a balanced x·y=k pool. A pool prices
- * against its quote side Q, so the sale returns S·Q/(Q+S). On most pools Q is half the reserve. PumpSwap adds a virtual
- * amount V that sets the price and is never paid out. CoinGecko counts half of it, so there Q is half the reserve plus V/2,
- * and the pool holds half the reserve less V/2, which is the most a sale can return. Fees are not included. Used by the
+ * Exit cost, docs/ACCURACY.md#the-formula: tokens worth `saleUsd` sold into a balanced x·y=k pool. A pool prices
+ * against its quote side Q, so the sale returns S·Q/(Q+S). On most pools Q is half the reserve. For PumpSwap we model a
+ * signed adjustment with a fixed positive proxy V. We estimate Q as half the reserve plus V/2 and cap the return
+ * at half the reserve less V/2. This cannot establish that a swap will execute. Fees are not included. Used by the
  * server for every published figure and by the page for a size the reader types.
  */
 export function saleEstimate({ dex, reserveUsd, solUsd }: PricedPool, saleUsd: number = m.exitCost.saleUsd): SaleEstimate {
   const empty = { saleUsd, returnUsd: null, lossUsd: null, lossShare: null, priceDrop: null };
   if (onCurve(dex)) return { ...empty, model: 'curve' };
+  if (reserveUsd == null || !Number.isFinite(reserveUsd) || reserveUsd < 0 || !Number.isFinite(saleUsd) || saleUsd <= 0) return { ...empty, model: 'none' };
+  let uncounted = 0;
+  if (dex === m.virtualReserve.dex) {
+    if (solUsd == null || !Number.isFinite(solUsd) || solUsd <= 0) return { ...empty, model: 'none' };
+    uncounted = m.virtualReserve.sol / 2 * solUsd;
+    // The assumed virtual amount can exceed what this pool uses. That cannot establish a zero payout.
+    if (reserveUsd / 2 - uncounted <= Number.EPSILON * uncounted) return { ...empty, model: 'none' };
+  }
+  const quote = reserveUsd / 2 + uncounted;
+  const held = reserveUsd / 2 - uncounted;
+  const returnUsd = Math.min(saleUsd * quote / (quote + saleUsd), held);
+  return {
+    saleUsd, model: constantProduct(dex) ? 'exact' : 'rough', returnUsd, lossUsd: saleUsd - returnUsd, lossShare: 1 - returnUsd / saleUsd,
+    priceDrop: quote > 0 ? 1 - ((quote - returnUsd) / quote) ** 2 : 1,
+  };
+}
+
+/** Frozen for the v0.15 forward check. Keep its zero floor and defaults independent of the current methodology. */
+export function saleEstimateV015({ dex, reserveUsd, solUsd }: PricedPool, saleUsd: number = 1000): SaleEstimate {
+  const empty = { saleUsd, returnUsd: null, lossUsd: null, lossShare: null, priceDrop: null };
+  if (onCurve(dex)) return { ...empty, model: 'curve' };
   if (reserveUsd == null || !Number.isFinite(reserveUsd) || reserveUsd < 0 || !(saleUsd > 0)) return { ...empty, model: 'none' };
-  const virtual = dex === m.virtualReserve.dex;
+  const virtual = dex === 'pumpswap';
   if (virtual && !(solUsd! > 0)) return { ...empty, model: 'none' };
-  const uncounted = virtual ? m.virtualReserve.sol / 2 * solUsd! : 0;
+  const uncounted = virtual ? 17.58 / 2 * solUsd! : 0;
   const quote = reserveUsd / 2 + uncounted;
   const held = Math.max(0, reserveUsd / 2 - uncounted);
   const returnUsd = Math.min(saleUsd * quote / (quote + saleUsd), held);
   return {
-    saleUsd, model: constantProduct(dex) ? 'exact' : 'rough', returnUsd, lossUsd: saleUsd - returnUsd, lossShare: 1 - returnUsd / saleUsd,
+    saleUsd, model: ['pumpswap', 'raydium', 'raydium-cp'].includes(dex) ? 'exact' : 'rough', returnUsd, lossUsd: saleUsd - returnUsd, lossShare: 1 - returnUsd / saleUsd,
     priceDrop: quote > 0 ? 1 - ((quote - returnUsd) / quote) ** 2 : 1,
   };
 }

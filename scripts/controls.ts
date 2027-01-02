@@ -20,6 +20,7 @@ if (expectedHash !== actualHash) throw new Error('expected.json no longer matche
 const expected = readExpected();
 
 const replay = process.argv.indexOf('--replay') > 0 ? process.argv[process.argv.indexOf('--replay') + 1] : null;
+if (process.argv.includes('--replay') && (!replay || replay.startsWith('-'))) throw new Error('--replay needs a recording path.');
 let recording: { recordedAt: string; responses: Record<string, unknown> };
 if (replay) recording = JSON.parse(readFileSync(replay, 'utf8'));
 else {

@@ -3,6 +3,7 @@ import { compress } from 'hono/compress';
 import { etag, RETAINED_304_HEADERS } from 'hono/etag';
 import { timing } from 'hono/timing';
 import { z } from 'zod';
+import { methodology } from '../shared/methodology.ts';
 import { shareTopics, type ShareTopic } from '../shared/share.ts';
 import type { ShareDraft } from '../shared/types.ts';
 import { CoinGeckoError, creditsPaused } from './coingecko.ts';
@@ -90,11 +91,12 @@ const selection = (c: Context) => ({
 app.get('/api/tokens/:mint', async (c) => {
   const { id, snapshot } = selection(c);
   const view = await cachedCase(id, snapshot);
-  // A past snapshot with all its trades read does not change again. A live case is as fresh as its fifteen-minute trade read.
-  // Without a chosen snapshot an old reading only stands in until CoinGecko answers, so it is not kept.
+  // A pinned past snapshot with complete trade history is fixed. Current estimates can change on the next pool read.
   const fixed = snapshot !== undefined && view.archived && !!view.who.window?.complete;
-  keep(c, 'private, no-cache', fixed ? week : 900);
-  return json(c, view);
+  if (snapshot === undefined) keep(c, 'private, no-cache', methodology.estimateFreshness.cacheMinutes * 60, 0);
+  else keep(c, 'private, no-cache', fixed ? week : 900);
+  // The slider recomputes the estimate. Preserve full precision at the balance boundary.
+  return c.json(view);
 });
 // Share links that unfurl on X and in chat apps: an Open Graph page, the X draft, and the PNG card that both show.
 const sharedCase = async (c: Context) => {
@@ -105,8 +107,8 @@ const sharedCase = async (c: Context) => {
   return { id, snapshot, topic, view, model };
 };
 app.get('/api/tokens/:mint/share', async (c) => {
-  const { model } = await sharedCase(c);
-  keep(c, 'private, no-cache', 900);
+  const { model, snapshot } = await sharedCase(c);
+  if (snapshot != null) keep(c, 'private, no-cache', 900);
   return c.json({ post: model.post } satisfies ShareDraft);
 });
 /** Public origin for absolute share URLs: PUBLIC_ORIGIN when set, else the forwarded or requested host. */
@@ -121,11 +123,12 @@ const unfurlCsp = "default-src 'none'; style-src 'unsafe-inline'; frame-ancestor
 app.get('/api/share/token/:mint', async (c) => {
   const { id, topic, view, model } = await sharedCase(c);
   const params = new URLSearchParams();
-  if (view.exitCase.snapshotId != null) params.set('snapshot', String(view.exitCase.snapshotId));
+  const pinned = topic === 'exit' ? view.exitCase.snapshotId : view.meta.snapshotId;
+  if (pinned != null) params.set('snapshot', String(pinned));
   const target = `/case/${id}${params.size ? `?${params}` : ''}#${shareTopics[topic].anchor}`;
   params.set('topic', topic);
   c.header('content-security-policy', unfurlCsp);
-  keep(c, 'public, max-age=600', 600);
+  if (pinned != null) keep(c, 'public, max-age=600', 600);
   return c.html(unfurlHtml({
     title: `$${(view.token.symbol || id.slice(0, 6)).toUpperCase()} · ${shareTopics[topic].title} · Haircut`,
     description: [model.headline, model.dek].filter(Boolean).join(' '), image: `/api/share/token/${id}/card.png?${params}`, target, origin: publicOrigin(c),
@@ -134,7 +137,7 @@ app.get('/api/share/token/:mint', async (c) => {
 app.get('/api/share/token/:mint/card.png', async (c) => {
   const { id, snapshot, topic, view } = await sharedCase(c);
   const png = await cachedCard(`${id}|${view.exitCase.asOf}|${topic}`, async () => (await cardPng(view, topic))!);
-  keep(c, snapshot ? 'public, max-age=86400' : 'public, max-age=600', snapshot ? week : 600);
+  if (snapshot != null) keep(c, 'public, max-age=86400', week);
   return c.body(new Uint8Array(png), 200, { 'content-type': 'image/png', 'cross-origin-resource-policy': 'cross-origin' });
 });
 // Links to exports of screens that no longer exist open the home page instead of an error.

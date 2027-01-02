@@ -1,16 +1,21 @@
 import { ShieldAlert } from 'lucide-react';
+import { saleEstimate } from '@shared/exit-cost';
 import { solscanTx } from '@shared/links';
 import { methodology } from '@shared/methodology';
 import type { Verdict } from '@shared/types';
 import { Section } from '@/components/common';
 import { SolscanText } from '@/components/external';
-import { money, VerdictBadge } from '@/components/exit';
+import { haircut, money, VerdictBadge } from '@/components/exit';
 import { DotChart, TrustTable } from '@/components/proof';
 import { count, pct, shortAddress } from '@/lib/format';
 // The stored result of scripts/sales-accuracy.ts, so the page cannot differ from it.
 import accuracy from '../../../validation/sales/result.json';
 // And of scripts/pool-accuracy.ts.
 import onChain from '../../../validation/pools/result.json';
+// And of scripts/forward-check.ts, scored once.
+import later from '../../../validation/forward/result.json';
+// Its rules and the reasons for its misses.
+import { laterMisses, laterRules } from '@/lib/later';
 
 const docs = 'https://github.com/cByteRun/haircut/blob/main/docs/';
 const flow = methodology.liquidityFlow;
@@ -63,7 +68,7 @@ function Accuracy() {
           <ul className="mt-2 grid list-disc gap-1 pl-5 text-[14px] leading-relaxed">
             <li>Only sales that went through. Holders who could not sell are not in the data.</li>
             <li>One day and one DEX. The export ends at {accuracy.lastSale.slice(11, 16)} UTC.</li>
-            <li>{count(sales.withoutFreshSnapshot)} of {count(sales.inRange)} sampled sales in this size range had no snapshot fresh enough and are left out.</li>
+            <li>{count(sales.withoutFreshSnapshot)} of {count(sales.inRange)} sampled sales in this size range had no snapshot fresh enough and are left out. A further {sales.unavailable} had no usable balance estimate.</li>
             <li>Some of the sales are made by bots.</li>
             <li>A pool can change between the snapshot and the sale. In the worst miss it had shrunk since its snapshot.</li>
           </ul>
@@ -94,7 +99,7 @@ function OnChain() {
           </table>
           <p className="mt-4 flex gap-2.5 border-t pt-4 text-[14px] leading-relaxed"><ShieldAlert aria-hidden="true" className="mt-0.5 size-[18px] shrink-0 text-[var(--draining)]" /><span><strong className="font-semibold">A pool without trades can be out of date.</strong> Of {count(old.pools)} such pools with a haircut below {pct(rule.from, 0)}, only {count(old.within)} matched. The rest held far less than was reported.</span></p>
           <ul className="mt-4 grid list-disc gap-1 pl-5 text-[14px] leading-relaxed">
-            <li>Most PumpSwap pools have {methodology.virtualReserve.sol} virtual SOL, some have none. Every pool is read with that amount, and the counts include the misses.</li>
+            <li>Of {count(onChain.read)} pools, {count(onChain.estimated)} had an estimate. Missing inputs and nonpositive inferred balances are excluded.</li>
             <li>The split by trades was made after the reading, and the formula was changed after it.</li>
           </ul>
         </div>
@@ -103,6 +108,48 @@ function OnChain() {
     </Section>
   );
 }
+
+const answers: Record<string, string> = { passed: 'Passed', failed: 'Failed', 'not enough data': 'Not enough data to decide' };
+const utcDay = (date: string) => new Date(date).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+
+/** Sales made after the formula was fixed: the only check that did not help to find it. */
+function Later() {
+  const { large } = later;
+  return (
+    <Section id="later" title="Later sales tested v0.15" note={`${count(later.scored)} PumpSwap sales in 24 hours to ${utcDay(later.endsAt)}, all made after the formula and the rules were fixed.`}>
+      <div className="grid gap-x-16 gap-y-10 lg:grid-cols-2">
+        <div className="min-w-0">
+          <p className="text-[20px] font-semibold">{answers[later.answer]}</p>
+          <p className="mt-3 text-[16px] leading-relaxed">With an estimated haircut of {pct(laterRules.from, 0)} or more, {count(large.within)} of {count(large.sales)} sales across {large.pools} pools were within {laterRules.within * 100} points. The rules asked for {pct(laterRules.share, 0)} of at least {laterRules.minSales} sales, so the check neither passed nor failed. It is scored once and stays as it is.</p>
+          <table className="mt-6 w-full text-[14px] num">
+            <thead><tr className="text-left text-[13px] text-muted-foreground"><th scope="col" className="py-1.5 font-normal">Haircut shown</th><th scope="col" className="font-normal">Within {laterRules.within * 100} points</th><th scope="col" className="text-right font-normal">Worst miss</th></tr></thead>
+            <tbody>{later.groups.map((group) => <tr key={group.from} className="border-t"><th scope="row" className="py-2 text-left font-normal">{range(group)}</th><td className="font-medium">{count(group.within)} of {count(group.sales)}</td><td className="text-right font-medium">{points(group.worst)}</td></tr>)}</tbody>
+          </table>
+        </div>
+        <div className="min-w-0">
+          <h3 className="text-[16px] font-semibold">Why {count(large.sales - large.within)} large sales missed</h3>
+          <ul className="mt-2 grid list-disc gap-3 pl-5 text-[16px] leading-relaxed">
+            <li><strong className="font-semibold">{laterMisses.negative} had a negative adjustment.</strong> The old estimate showed $0 despite a payout. With the same readings, v0.16 shows unavailable. This replay cannot confirm accuracy on new sales.</li>
+            <li><strong className="font-semibold">{laterMisses.changed} had a reserve mismatch.</strong> The event and the reading taken 3 to 5 minutes earlier differed. The data cannot separate pool changes from reporting delays.</li>
+          </ul>
+          <p className="mt-4 flex gap-2.5 border-t pt-4 text-[14px] leading-relaxed"><ShieldAlert aria-hidden="true" className="mt-0.5 size-[18px] shrink-0 text-[var(--draining)]" /><span><strong className="font-semibold">Treat a large haircut in a small pool as a rough guide.</strong> The earlier v0.14 formula had {count(large.withinBefore)} of these {count(large.sales)} sales within {laterRules.within * 100} points.</span></p>
+        </div>
+      </div>
+      <p className="mt-4 text-[13px]"><a className="inline-flex min-h-8 items-center text-primary hover:underline pointer-coarse:min-h-11" href={`${docs}ACCURACY.md#sales-made-later`}>The rules, every sale and the misses</a></p>
+    </Section>
+  );
+}
+
+/** One round example, worked out by the product's own formula. */
+const example = { dex: 'raydium', reserveUsd: 20_000 };
+const worked = saleEstimate(example);
+
+/** What people ask before they know the word haircut. */
+const questions: [string, string][] = [
+  ['Why is my swap worth less than my wallet balance?', 'A wallet multiplies your tokens by the last price. That price holds for a tiny sale. Each token you sell lowers the price of the next one, so a real sale returns less. The smaller the pool, the larger the gap.'],
+  ['How do I calculate the price impact of a Solana sale?', `Take half of the pool reserve as Q and the sale as S. A Raydium pool with a ${money(example.reserveUsd)} reserve has Q = ${money(example.reserveUsd / 2)}. A sale of ${money(worked.saleUsd)} returns an estimated ${money(worked.returnUsd)} before fees: a ${haircut(worked)} haircut. The pool price itself falls ${pct(worked.priceDrop, 0)}, because the last token sold gets less than the first.`],
+  ['Why can’t I sell my Solana token for the price I see?', 'One reason is an empty pool: a sale is paid from what the pool holds, so a nearly empty pool pays little whatever the chart says. Haircut shows that part. It does not check the token itself, such as a frozen account, a transfer fee or a swap that fails.'],
+];
 
 export function Method() {
   return (
@@ -115,7 +162,7 @@ export function Method() {
       <div className="grid items-start gap-x-16 gap-y-12 lg:grid-cols-2">
         <Section title="What a sale returns">
           <p className="plate px-6 py-5 font-mono text-[16px] leading-loose max-sm:text-[14px]">return = S × Q ÷ (Q + S)<br />haircut = 1 − return ÷ S</p>
-          <p className="mt-3 text-[16px] leading-relaxed">S is the sale in dollars and Q is half of the pool reserve that CoinGecko reports. PumpSwap also counts {methodology.virtualReserve.sol} virtual SOL when it sets its price. They are added to Q, and since nobody can withdraw them, a sale never returns more than the pool really holds. On x·y=k pools, which are PumpSwap, Raydium and Raydium CPMM, this is an estimate before fees, so the seller gets less. On concentrated pools it is a rough guide. A token still on a launch curve is shown as unavailable.</p>
+          <p className="mt-3 text-[16px] leading-relaxed">S is the sale in dollars and Q is half of the pool reserve that CoinGecko reports. For PumpSwap, v0.16 adds half the dollar value of {methodology.virtualReserve.sol} SOL to Q and subtracts the same amount from half the reserve to estimate the payout limit. The actual adjustment can be negative. A limit at or below zero leaves the estimate unavailable. On x·y=k pools, which are PumpSwap, Raydium and Raydium CPMM, this is an estimate before fees, so the seller gets less. On concentrated pools it is a rough guide. A token still on a launch curve is shown as unavailable.</p>
           <p className="mt-3 text-[13px]"><a className="inline-flex min-h-8 items-center text-primary hover:underline pointer-coarse:min-h-11" href={`${docs}ACCURACY.md#check-one-yourself`}>The formula with a worked example</a></p>
         </Section>
         <Section title="The baseline">
@@ -123,8 +170,12 @@ export function Method() {
           <p className="mt-3 text-[16px] leading-relaxed">Active states already require {money(methodology.minLifecycleReserve)} of reserve, so a baseline pool cannot be empty. That limit is part of the rule.</p>
         </Section>
       </div>
+      <Section id="questions" title="Common questions">
+        <dl className="rows">{questions.map(([question, answer]) => <div key={question} className="grid gap-x-12 gap-y-1 py-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]"><dt className="text-[17px] font-semibold text-balance">{question}</dt><dd className="max-w-[62ch] text-[16px] leading-relaxed">{answer}</dd></div>)}</dl>
+      </Section>
       <Accuracy />
       <OnChain />
+      <Later />
       <Section title="Three verdicts" note="Seven internal states and the pool's six-hour change map to what you see. The first rule that fits decides.">
         <dl className="divide-y">{rules.map(([verdict, text]) => <div key={verdict} className="grid gap-1 py-3 sm:grid-cols-[180px_minmax(0,1fr)]"><dt><VerdictBadge verdict={verdict} /></dt><dd className="text-[16px] leading-relaxed">{text}</dd></div>)}</dl>
       </Section>

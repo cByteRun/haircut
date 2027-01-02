@@ -10,11 +10,12 @@ import { get } from '@/lib/api';
 import { attributedPost } from '@/lib/format';
 
 function ShareDialog({ data, topic, onClose }: { data: TokenCase; topic: ShareTopic; onClose: () => void }) {
-  const { mint, symbol, snapshotId } = data.exitCase;
+  const { mint, symbol } = data.exitCase;
+  const snapshotId = topic === 'exit' ? data.exitCase.snapshotId : data.meta.snapshotId;
   const [copied, setCopied] = useState('');
   const params = new URLSearchParams({ topic });
   if (snapshotId != null) params.set('snapshot', String(snapshotId));
-  const card = useQuery({ queryKey: ['share', mint, topic, snapshotId], staleTime: Infinity, retry: 1, queryFn: ({ signal }) => get<ShareDraft>(`/api/tokens/${mint}/share?${params}`, signal) });
+  const card = useQuery({ queryKey: ['share', mint, topic, snapshotId, data.exitCase.asOf], staleTime: snapshotId == null ? 0 : Infinity, retry: 1, queryFn: ({ signal }) => get<ShareDraft>(`/api/tokens/${mint}/share?${params}`, signal) });
   // The link unfurls on X as this card, then opens the case.
   const link = new URL(`/api/share/token/${mint}?${params}`, location.origin).href;
   const png = `/api/share/token/${mint}/card.png?${params}`;
@@ -27,7 +28,7 @@ function ShareDialog({ data, topic, onClose }: { data: TokenCase; topic: ShareTo
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-3xl lg:max-w-5xl">
         <DialogHeader>
           <DialogTitle>{shareTopics[topic].title}: ${symbol.toUpperCase()}</DialogTitle>
-          <DialogDescription>A PNG and an X draft built from this snapshot. Review both before you post.</DialogDescription>
+          <DialogDescription>{snapshotId == null ? 'The latest reading can change. Check the time and amounts before sharing.' : 'A PNG and an X draft built from this snapshot. Review both before you post.'}</DialogDescription>
         </DialogHeader>
         {!card.data ? card.error
           ? <div className="text-sm"><p role="alert">Could not build the card. {card.error.message}</p><Button className="mt-3" size="sm" variant="outline" onClick={() => void card.refetch()}>Try again</Button></div>

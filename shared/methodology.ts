@@ -1,6 +1,18 @@
-/** Methodology v0. Thresholds are judgment values and are not calibrated. The rules that use them: docs/ARCHITECTURE.md#the-rules. */
+/** Methodology v0. Thresholds are judgment values and are not calibrated. The rules that use them: docs/ARCHITECTURE.md#from-coingecko-to-the-screen. */
 export const methodology = {
-  version: 'v0.15',
+  version: 'v0.16',
+  /** Try a same-pool reading for an older current case. Age alone cannot establish accuracy. */
+  estimateFreshness: { refreshAfterMinutes: 15, cacheMinutes: 5 },
+  /** Paired prospective check. Missing answers stay in the denominator. Concentration and gaps limit the conclusion. */
+  forwardCheck: {
+    saleUsd: [100, 5000], from: 0.2, minSales: 100, minPools: 10, share: 0.9, within: 0.03,
+    minCoverage: 0.95, maxMissing: 0.05, maxPoolShare: 0.25, maxSmallDrop: 0.01, maxAgeMinutes: 15,
+  },
+  /** Fixed independent collection. Quota includes the key checks. No replacement of quiet pools. */
+  forwardCollection: {
+    days: 14, delayMinutes: 1, intervalMinutes: 5, settleMinutes: 2, pools: 100, batch: 50,
+    minimumTradeUsd: 40, roughCut: 0.1, sample: { large: 8000, other: 2000 },
+  },
   /** Below this reserve, rolling trades cannot establish the current state of an active pool. */
   minLifecycleReserve: 1000,
   /** Fewer trades than this in 24h and the pool is Unknown, not classified. */
@@ -49,42 +61,47 @@ export const methodology = {
   /** Reference position of Exit Capacity, read by the controls and the Golden check. */
   positionProbeUsd: 1000,
   /**
-   * Exit cost, docs/ARCHITECTURE.md#sale-and-haircut: what a `saleUsd` sale returns from the main pool. The baseline is a
+   * Exit cost, docs/ACCURACY.md#the-formula: what a `saleUsd` sale returns from the main pool. The baseline is a
    * reproducible sample of at most `baselinePools` active constant-product pools of the same snapshot, chosen by state
    * and never by depth; a comparison needs `minPools`. `cases` ready cases are shown on Explore Cases.
    */
   exitCost: { saleUsd: 1000, baselinePools: 100, minPools: 20, cases: 5 },
   /**
-   * PumpSwap sets its price against the SOL in the pool plus a virtual amount that nobody can withdraw. Most pools have
-   * 17.58 SOL of it, some none, and CoinGecko does not say which, so every pool is read with this amount,
-   * docs/ARCHITECTURE.md#virtual-reserve.
+   * PumpSwap's signed adjustment varies. With only a total reserve we approximate it by 17.58 SOL.
+   * At or below this reserve the inferred payout capacity is nonpositive, so we withhold the estimate.
+   * docs/ACCURACY.md#the-virtual-reserve.
    */
   virtualReserve: { dex: 'pumpswap', sol: 17.58 },
   /**
    * Median fee of executed PumpSwap sales of $100 to $5,000 on 2026-12-18, as a share of what the pool paid, from
    * validation/sales/result.json. It is named beside an estimate and never taken off: the fee of one pool cannot be told
-   * from CoinGecko data, docs/ARCHITECTURE.md#swap-fees.
+   * from CoinGecko data, docs/ACCURACY.md#real-sales.
    */
   swapFee: { dex: 'pumpswap', ofPayout: 0.01, sales: 5950 },
   /**
    * How often the estimate was right in executed sales, by the haircut it showed: `sales` were compared, and in `within` of
    * them the pool paid within `points` of the estimate, before fees. From validation/sales/result.json. Below `few` sales a group
-   * is shown as barely checked. The groups were chosen after the comparison was run, docs/ARCHITECTURE.md#executed-sales.
+   * is shown as barely checked. The groups were chosen after the comparison was run, docs/ACCURACY.md#real-sales.
    */
   salesCheck: {
-    dex: 'pumpswap', saleUsd: [100, 5000], points: 0.03, few: 30, sales: 1457,
-    groups: [{ from: 0, to: 0.05, sales: 1396, within: 1396 }, { from: 0.05, to: 0.2, sales: 59, within: 55 }, { from: 0.2, to: 1, sales: 2, within: 0 }],
+    dex: 'pumpswap', saleUsd: [100, 5000], points: 0.03, few: 30, sales: 1456,
+    groups: [{ from: 0, to: 0.05, sales: 1396, within: 1396 }, { from: 0.05, to: 0.2, sales: 59, within: 55 }, { from: 0.2, to: 1, sales: 1, within: 0 }],
   },
   /**
    * The same question for a large haircut, answered from reserves instead of sales: PumpSwap pools with a trade in 24h and
    * an estimated haircut of `from` or more on a `saleUsd` sale, and in how many of them the reserves on chain pay within
-   * `salesCheck.points` of the estimate. From validation/pools/result.json, docs/ARCHITECTURE.md#pools-read-on-chain.
+   * `salesCheck.points` of the estimate. From validation/pools/result.json, docs/ACCURACY.md#large-haircuts.
    */
-  poolCheck: { dex: 'pumpswap', saleUsd: 1000, from: 0.2, pools: 183, within: 169 },
+  poolCheck: { dex: 'pumpswap', saleUsd: 1000, from: 0.2, pools: 179, within: 166 },
+  /**
+   * Sales made after the formula was fixed, with an estimated haircut of `from` or more. From validation/forward/result.json,
+   * docs/ACCURACY.md#sales-made-later. Too few to decide, and always named beside the estimate they are about.
+   */
+  laterCheck: { from: 0.2, sales: 18, pools: 13, within: 10 },
   /** Keyless liquidity events: reserve changes of at least this share between snapshots. */
   liquidityEvent: 0.1,
   /**
-   * Liquidity Flow, docs/ARCHITECTURE.md#pool-change: the main-pool reserve against the same pool's reading `hours`
+   * Liquidity Flow, docs/ARCHITECTURE.md#from-coingecko-to-the-screen: the main-pool reserve against the same pool's reading `hours`
    * earlier (the stored snapshot nearest that time, at most `toleranceHours` off). Inflow at a change of at least `move`,
    * Outflow at −`move` or below, Steady between. On a constant-product pool (`liquidityPools`) the change is split into the
    * part the price move explains and the depth part; depth beyond ±`lpMove` reads as liquidity added or removed.
@@ -94,30 +111,30 @@ export const methodology = {
   /** CoinGecko DEX ids of constant-product pools, where the reserve splits into a price part and a depth part. */
   liquidityPools: ['pumpswap', 'raydium', 'raydium-cp'],
   /**
-   * Wallet map, docs/ARCHITECTURE.md#wallets-in-the-trade-window: a wallet group leads when it made at least `leadShare`
+   * Wallet map, docs/ARCHITECTURE.md#from-coingecko-to-the-screen: a wallet group leads when it made at least `leadShare`
    * of the trade window's volume; the map draws the `mapWallets` busiest wallets. Text and charts only.
    */
   strip: { leadShare: 0.5, mapWallets: 150 },
   /**
-   * Trades read by a Token Case from CoinGecko `trades/range`, docs/ARCHITECTURE.md#wallets-in-the-trade-window: the last
+   * Trades read by a Token Case from CoinGecko `trades/range`, docs/ARCHITECTURE.md#from-coingecko-to-the-screen: the last
    * `hours`, at most `pages` pages of 100 trades, newest first. When the range cannot be read, the latest-trades sample
    * is used and named as a sample.
    */
   tradeWindow: { hours: 24, pages: 10 },
   /**
-   * Top wallets of the window, docs/ARCHITECTURE.md#wallets-in-the-trade-window: wallets listed, by window volume. A wallet
+   * Top wallets of the window, docs/ARCHITECTURE.md#from-coingecko-to-the-screen: wallets listed, by window volume. A wallet
    * whose net (bought − sold) is within `evenShare` of its own window volume bought and sold about the same.
    */
   traders: { rows: 8, evenShare: 0.05 },
   /** Holder count series for the Golden check: days of CoinGecko `holders_chart` read and its cache. */
   holders: { days: 7, cacheMinutes: 60 },
   /**
-   * Snapshots stored in full, docs/ARCHITECTURE.md#storage: the newest `recent`, then one per `slotHours` for `slotDays`,
+   * Snapshots stored in full, docs/ARCHITECTURE.md#file-map: the newest `recent`, then one per `slotHours` for `slotDays`,
    * then one a day. State, reserve and price of every token at every snapshot stay for `days`.
    */
   history: { days: 35, recent: 72, slotHours: 6, slotDays: 14 },
   /**
-   * What one snapshot may read, by access, docs/ARCHITECTURE.md#budget: pages of trending pools, launch samples and the
+   * What one snapshot may read, by access, docs/ARCHITECTURE.md#file-map: pages of trending pools, launch samples and the
    * newest pools, known tokens read again and pools in one request. The hosted job takes at most one snapshot in `everyMinutes`.
    */
   collection: {
@@ -127,7 +144,7 @@ export const methodology = {
     keyless: { newPages: 5, known: 120, batch: 30 },
   },
   /**
-   * Golden (v0.14), docs/ARCHITECTURE.md#states-under-the-verdict. Two steps, so one burst of trades cannot make a token Golden.
+   * Golden (v0.14), docs/ARCHITECTURE.md#from-coingecko-to-the-screen. Two steps, so one burst of trades cannot make a token Golden.
    * Golden Setup: a token that would read Alive passes all six checks on the trades of the last `flowHours` read from
    * CoinGecko `trades/range` (every page, at most `pages`) and the holder count from `holders_chart`:
    *   signals  — at most `maxSignals` Zombie signals;
@@ -152,7 +169,7 @@ export const methodology = {
   /** An active pool stands for the token only with at least this share of the token's largest pool reserve. */
   mainPoolActiveShare: 0.05,
   /**
-   * Wallet Exposure, docs/ARCHITECTURE.md#wallet-exposure: holdings read from CoinGecko, largest tokens priced against
+   * Wallet Exposure, docs/ARCHITECTURE.md#from-coingecko-to-the-screen: holdings read from CoinGecko, largest tokens priced against
    * their main pool, and the total pool reserve below which a holding's price is not trusted.
    */
   wallet: { holdingsRead: 100, tokensMax: 20, minReserve: 1000 },

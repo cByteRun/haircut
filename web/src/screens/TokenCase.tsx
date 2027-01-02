@@ -39,7 +39,7 @@ function Case({ data, pinned }: { data: Data; pinned: boolean }) {
         <div className="flex min-w-0 items-center gap-3.5">
           <TokenAvatar image={token.image} symbol={token.symbol} mint={token.mint} size={48} />
           <div className="min-w-0"><div className="flex flex-wrap items-center gap-x-3"><h1 className="max-w-full truncate text-[28px] leading-tight font-extrabold tracking-[-0.03em]">${token.symbol.toUpperCase()}</h1><VerdictBadge verdict={read.verdict} className="text-[14px]" /></div>
-            <p className="t-note break-words text-muted-foreground num">{token.name}, read {dateTime(read.asOf)} UTC, {ago(read.asOf)}{pinned && data.archived && <> (<Link to={`/case/${token.mint}`} className="text-primary hover:underline">open the latest reading</Link>)</>}</p></div>
+            <p className="t-note break-words text-muted-foreground num">{token.name}, read {dateTime(data.meta.asOf ?? read.asOf)} UTC, {ago(data.meta.asOf ?? read.asOf)}{pinned && data.archived && <> (<Link to={`/case/${token.mint}`} className="text-primary hover:underline">open the latest reading</Link>)</>}</p></div>
         </div>
         <div className="flex flex-wrap items-center gap-2"><ExternalButtons mint={token.mint} pool={token.pool} coingeckoId={data.coingeckoId} />{read.now.returnUsd != null && <ShareButton data={data} topic="exit" label="Share case card" />}</div>
       </header>

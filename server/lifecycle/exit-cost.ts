@@ -11,7 +11,7 @@ import { checkOf, constantProduct, haircutOf, onCurve, saleEstimate } from '../.
  * and the comparison with active pools of the same snapshot. No state rule reads any of this.
  */
 
-const dollars = (value: number | null | undefined) => slot.usd(value == null ? null : Math.round(value));
+const dollars = (value: number | null | undefined) => slot.usd(value == null || value < 0.5 ? value : Math.round(value));
 
 const deadStates = new Set<State>(['Zombie', 'Dormant']);
 const activeStates = new Set<State>(['Golden', 'Alive', 'Reviving']);
@@ -56,11 +56,16 @@ const share = (value: number) => `${Math.round(value * 100)}%`;
 type CheckGroup = (typeof m.salesCheck.groups)[number];
 const checkSlots = (group: CheckGroup | null): Slots => ({
   check_all: slot.count(m.salesCheck.sales), check_points: slot.text(`${m.salesCheck.points * 100} percentage points`), check_sales: slot.count(group?.sales), check_within: slot.count(group?.within),
+  later_within: slot.count(m.laterCheck.within), later_n: slot.count(m.laterCheck.sales), later_pools: slot.count(m.laterCheck.pools),
   pool_within: slot.count(m.poolCheck.within), pool_n: slot.count(m.poolCheck.pools), check_size: slot.text(m.salesCheck.saleUsd.map((value) => `$${value.toLocaleString('en-US')}`).join(' to ')),
   check_range: slot.text(group && (group.from === 0 ? `below ${share(group.to)}` : group.to === 1 ? `of ${share(group.from)} or more` : `of ${share(group.from)} to ${share(group.to)}`)),
 });
 
-/** The sentence beside an estimate: how executed sales with a like haircut turned out, and pools on chain for a large one. */
+/** Sales made later are named for every large haircut, at any size and with or without trades: they are where the estimate missed. */
+const laterCode = (group: CheckGroup | null) => (group && group.from >= m.laterCheck.from ? 'EXIT_CHECK_LATER' : null);
+const sentences = (codes: (string | null)[], group: CheckGroup | null, seed: string) => codes.map((code) => code && say(code, 'exit_case', checkSlots(group), seed)).filter(Boolean).join(' ');
+
+/** The sentence beside an estimate: how executed sales with a like haircut turned out, then pools on chain and later sales for a large one. */
 function saleCheck({ dex, metrics }: TokenRow, sale: SaleEstimate, seed: string): SaleCheck | null {
   const check = checkOf(dex, sale);
   if (!check) return null;
@@ -68,13 +73,13 @@ function saleCheck({ dex, metrics }: TokenRow, sale: SaleEstimate, seed: string)
   const { poolCheck } = m;
   // Pools without a trade in 24h did worse, docs/ACCURACY.md#large-haircuts, so this sentence is not for them.
   const onChain = dex === poolCheck.dex && sale.saleUsd === poolCheck.saleUsd && haircutOf(sale)! >= poolCheck.from && metrics.trades?.h24! > 0;
-  return { level, onChain, text: [`EXIT_CHECK_${level.toUpperCase()}`, onChain ? 'EXIT_CHECK_POOLS' : null].map((code) => code && say(code, 'exit_case', checkSlots(group), seed)).filter(Boolean).join(' ') };
+  return { level, onChain, text: sentences([`EXIT_CHECK_${level.toUpperCase()}`, onChain ? 'EXIT_CHECK_POOLS' : null, laterCode(group)], group, seed) };
 }
 
 /** The same sentence for any size a reader picks: one for each group of `salesCheck`, and one for a sale outside its sizes or its DEX. */
 export function checkTexts(dex: string, seed: string): SaleChecks {
   const { groups, few } = m.salesCheck;
-  const text = (code: string, group: CheckGroup | null) => say(code, 'exit_case', checkSlots(group), seed) ?? '';
+  const text = (code: string, group: CheckGroup | null) => sentences([code, laterCode(group)], group, seed);
   return {
     groups: groups.map((group) => text(group.sales < few ? 'EXIT_CHECK_FEW' : 'EXIT_CHECK_CHECKED', group)),
     outside: text(dex === m.salesCheck.dex ? 'EXIT_CHECK_SIZE' : 'EXIT_CHECK_NONE', null),
@@ -137,7 +142,7 @@ export function exitStudy(rows: TokenRow[], at: { asOf: string; snapshotId: numb
 
 /** Ready cases: active or draining constant-product pools whose sale return fell most over the Liquidity Flow window. */
 export function sharpestCases(cases: ExitCase[]): ExitCase[] {
-  const lost = (item: ExitCase) => (item.before?.sale.returnUsd ?? 0) - (item.now.returnUsd ?? 0);
+  const lost = (item: ExitCase) => item.before?.sale.returnUsd == null || item.now.returnUsd == null ? -Infinity : item.before.sale.returnUsd - item.now.returnUsd;
   return cases.filter((item) => item.now.model === 'exact' && item.before && (item.verdict === 'Draining' || item.verdict === 'Dead') && lost(item) >= 1)
     .sort((a, b) => lost(b) - lost(a) || a.mint.localeCompare(b.mint)).slice(0, m.exitCost.cases);
 }

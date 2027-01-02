@@ -10,7 +10,7 @@ import { LoadingPanel } from '@/components/loading';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { checkWallet } from '@/lib/api';
-import { shortAddress } from '@/lib/format';
+import { dateTime, shortAddress } from '@/lib/format';
 import { connectAddress, useWallets, type StandardWallet } from '@/lib/wallet';
 
 /**
@@ -36,6 +36,7 @@ function Holding({ holding, top }: { holding: WalletHolding; top: number }) {
           <span className="flex min-w-0 items-center gap-2 text-[16px]"><TokenAvatar image={holding.image} symbol={holding.symbol} mint={holding.mint} size={22} /><span className="truncate font-semibold group-hover:underline">{holding.symbol}</span></span>
           <span className="mt-1.5 flex flex-wrap items-baseline gap-x-2 num"><span className="text-[16px] text-muted-foreground">{money(holding.valueUsd)} →</span>
             <span className={known ? 'font-display text-[30px] leading-none font-extrabold tracking-[-0.04em]' : 'text-[16px] font-semibold'}>{money(sale?.returnUsd ?? null)}</span></span>
+          {holding.case && <span className="mt-1 block t-note text-muted-foreground">{holding.source === 'live' ? 'Pool response' : 'Pool snapshot'} {dateTime(holding.case.asOf)} UTC</span>}
           {known && <span className="mt-1 block text-[14px] num"><span className="font-semibold text-[var(--dead)]">{haircut(sale!)} haircut</span>, loses {money(sale!.lossUsd)}</span>}
         </span>
         <span className="col-start-2 min-w-0 text-[14px] leading-relaxed text-muted-foreground md:col-start-auto"><VerdictBadge verdict={holding.case?.verdict ?? 'Unknown'} /><span className="block">{holding.case ? <Marked text={holding.case.why} /> : 'CoinGecko lists no Solana pool for this token.'}</span>
@@ -66,10 +67,11 @@ function Result({ data, label, onReset }: { data: WalletExposure; label: string;
         <p className="mb-2 text-[15px] text-muted-foreground">Wallet {label} <button type="button" onClick={onReset} className="ml-2 min-h-11 cursor-pointer font-medium text-primary hover:underline">Check another</button></p>
         <div className="plate grid items-center gap-x-12 gap-y-6 p-5 sm:p-9 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:p-11">
           <div className="min-w-0">
-            {read && <><p className="text-[17px] text-muted-foreground">Selling {totals.read} positions priced at <span className="font-semibold text-foreground num">{money(totals.valueUsd)}</span> returns an estimated</p>
+            {read && <><p className="text-[17px] text-muted-foreground">Selling {totals.read} {totals.read === 1 ? 'position' : 'positions'} priced at <span className="font-semibold text-foreground num">{money(totals.valueUsd)}</span> returns an estimated</p>
               <h1 className="mt-2 t-money text-[clamp(3.75rem,2.2rem+6vw,7.25rem)]!">{money(totals.returnUsd)}</h1>
               <p className="mt-4 t-cut text-[var(--dead)]">{haircut({ saleUsd: totals.valueUsd, returnUsd: totals.returnUsd })} haircut<span className="text-foreground">, {money(totals.lossUsd)} stays in the pools</span></p></>}
             <p className="mt-4 max-w-[62ch] t-body">{!read && <><Marked text={data.headline} /> </>}<Marked text={data.body} /></p>
+            <p className="mt-3 t-note text-muted-foreground">Balances received {dateTime(data.readAt)} UTC. Pool readings can be older. Estimates exclude fees.</p>
             {data.check && <div className="mt-3 max-w-[62ch] text-[14px] leading-relaxed text-muted-foreground"><p><Marked text={data.check} /></p><CheckLink /></div>}
           </div>
           {read && <Coin kept={totals.returnUsd / totals.valueUsd} label={money(totals.valueUsd)} className="mx-auto w-[min(56vw,220px)] sm:w-[min(100%,400px)]" />}

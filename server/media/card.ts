@@ -39,7 +39,7 @@ const ink = { text: '#0c1022', soft: '#535b70', line: '#dfe3ee', plate: '#e9edff
 const verdictHue: Record<Verdict, string> = { Healthy: '#0a7a4a', Draining: '#a85400', Dead: '#d0242b', Unknown: '#626a79' };
 const verdictName: Record<Verdict, string> = { Healthy: 'Healthy', Draining: 'Draining / Trap', Dead: 'Dead / Zombie', Unknown: 'Not enough data' };
 const mark = { color: ink.text, fontWeight: 800 };
-const dollars = (value: number) => `$${Math.round(value).toLocaleString('en-US')}`;
+const dollars = (value: number) => value > 0 && value < 0.5 ? '<$1' : `$${Math.round(value).toLocaleString('en-US')}`;
 const usd = (value: number) => formatSlot(slot.usd(value)!);
 
 /**
@@ -101,10 +101,11 @@ interface CardModel { headline: string; dek: string | null; post: string[]; plat
 /** What the card and its X draft say. Null when the case has no such evidence. */
 export function shareModel(view: TokenCase, topic: ShareTopic): CardModel | null {
   const { exitCase: read, token, flow, who } = view;
-  const seed = `${token.mint}|${read.asOf}|${topic}`;
+  const asOf = topic === 'exit' ? read.asOf : view.meta?.asOf ?? read.asOf;
+  const seed = `${token.mint}|${asOf}|${topic}`;
   const ticker = Array.from(token.symbol.trim() || token.mint.slice(0, 6)).slice(0, 16).join('');
   const slots: Slots = { ...constants, ticker: slot.ticker(ticker) };
-  const stamp = say('SNAPSHOT', 'x_post', { as_of: slot.time(read.asOf) }, seed);
+  const stamp = say('SNAPSHOT', 'x_post', { as_of: slot.time(asOf) }, seed);
   const big = (label: string, value: string, under: Node | null = null, tone = ink.text) => h('div', { flexDirection: 'column' },
     h('div', { fontSize: 25, color: ink.soft }, label),
     h('div', { fontFamily: 'Bricolage', fontSize: 150, fontWeight: 700, letterSpacing: -4, lineHeight: 1, marginTop: 6, color: tone }, value), under);
@@ -114,7 +115,7 @@ export function shareModel(view: TokenCase, topic: ShareTopic): CardModel | null
     if (now == null) return null;
     const then = read.before?.sale.returnUsd ?? null;
     const post: Slots = {
-      ...slots, now: slot.usd(Math.round(now)), before: slot.usd(then == null ? null : Math.round(then)), hours: slot.text(read.before ? `${Math.round(read.before.hours)}h` : null),
+      ...slots, now: slot.usd(now > 0 && now < 0.5 ? now : Math.round(now)), before: slot.usd(then == null || then < 0.5 ? then : Math.round(then)), hours: slot.text(read.before ? `${Math.round(read.before.hours)}h` : null),
       cut: slot.pct(haircutOf(read.now)), better: slot.count(read.baseline?.better), pools: slot.count(read.baseline?.pools),
     };
     return {
@@ -208,5 +209,5 @@ async function render(read: ExitCase, model: CardModel): Promise<Buffer> {
 /** The share card of a case as a PNG. Null when the case has no such evidence. */
 export async function cardPng(view: TokenCase, topic: ShareTopic): Promise<Buffer | null> {
   const model = shareModel(view, topic);
-  return model && render(view.exitCase, model);
+  return model && render(topic === 'exit' ? view.exitCase : { ...view.exitCase, asOf: view.meta?.asOf ?? view.exitCase.asOf }, model);
 }

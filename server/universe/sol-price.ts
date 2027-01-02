@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { Metrics } from '../../shared/types.ts';
 
-/** The price of SOL, which a PumpSwap sale needs, docs/ARCHITECTURE.md#virtual-reserve. */
+/** The price of SOL, which a PumpSwap sale needs, docs/ACCURACY.md#the-virtual-reserve. */
 export const solMint = 'So11111111111111111111111111111111111111112';
 
 /**

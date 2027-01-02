@@ -2304,7 +2304,7 @@
     "why": "Hourly volume of the last 6h is −61% against the 24h average."
   },
   "expected": {
-    "methodology": "v0.15",
+    "methodology": "v0.16",
     "state": "Declining",
     "code": "STATE_DECLINING_VOLUME",
     "score": 0,
@@ -2315,9 +2315,9 @@
       "verdict": "Draining",
       "returnUsd": 992.07,
       "beforeUsd": null,
-      "headline": "Selling $1,000 of $JIMOTHY returns $992 and moves the price down 1.6%.",
+      "headline": "Selling $1,000 of $JIMOTHY returns an estimated $992 and moves the price down 1.6%.",
       "why": "Draining: the token reads Declining. Hourly volume of the last 6h is −61% against the 24h average, after −60% at the previous snapshot.",
-      "caveat": "Estimate from the main pool reserve, before swap fees. The median fee was 1.0% of the payout in 5,950 executed PumpSwap sales, so the seller gets less than shown. Routes through other pools are not included."
+      "caveat": "The estimate assumes a fixed adjustment to the reserve. It can be far off in small pools. The median fee was 1.0% of the payout in 5,950 executed PumpSwap sales, so the seller gets less than shown. Routes through other pools are not included."
     }
   }
 }

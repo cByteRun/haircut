@@ -4,7 +4,7 @@ import { plain } from '../shared/marks.ts';
 import { methodology as m } from '../shared/methodology.ts';
 import { fitsPost } from './post.ts';
 import type { LiquidityFlow, State, TokenCase, TokenRow } from '../shared/types.ts';
-import { baselineReturns, exitCase, exitStudy, sharpestCases, verdictOf } from '../server/lifecycle/exit-cost.ts';
+import { baselineReturns, checkTexts, exitCase, exitStudy, sharpestCases, verdictOf } from '../server/lifecycle/exit-cost.ts';
 import { liquidityFlow } from '../server/lifecycle/liquidity.ts';
 import { cardPng, shareModel } from '../server/media/card.ts';
 import { pastSolUsd } from '../server/universe/sol-price.ts';
@@ -43,9 +43,17 @@ describe('saleEstimate', () => {
     // A sale of $50,000 would be priced above what the pool holds.
     expect(swap(50000)).toBeGreaterThan(held);
     expect(saleEstimate(pool('pumpswap', reserve), 50000).returnUsd).toBeCloseTo(held, 9);
-    // Only virtual SOL left: nothing to pay with.
-    expect(saleEstimate(pool('pumpswap', 2 * half), 1000).returnUsd).toBeCloseTo(0, 9);
+    // A model assumption cannot establish that the vault is empty.
+    expect(saleEstimate(pool('pumpswap', 2 * half), 1000).returnUsd).toBeNull();
     expect(saleEstimate(pool('raydium', reserve), 1000).returnUsd).toBeCloseTo(1000 * reserve / 2 / (reserve / 2 + 1000), 9);
+  });
+
+  it('does not round a positive capped estimate to zero in the headline or post', () => {
+    const token = row('tiny', 'Alive', 2 * half + 0.001);
+    const read = exitCase(token, null, [], at);
+    const card = shareModel({ exitCase: read, token } as unknown as TokenCase, 'exit')!;
+    expect(plain(read.headline)).toContain('<$1');
+    expect(plain(card.post.join(' '))).toContain('<$1');
   });
 
   it('is unavailable on PumpSwap without the price of SOL, and needs none elsewhere', () => {
@@ -61,6 +69,10 @@ describe('saleEstimate', () => {
       let last = Infinity;
       for (const reserve of [1e7, 1e5, 1e4, 3e3, 10, 0]) {
         const { returnUsd } = saleEstimate(pool(dex, reserve));
+        if (dex === 'pumpswap' && reserve <= 2 * half) {
+          expect(returnUsd).toBeNull();
+          continue;
+        }
         expect(returnUsd!).toBeLessThanOrEqual(Math.min(reserve / 2, m.exitCost.saleUsd));
         if (last > 0) expect(returnUsd!).toBeLessThan(last);
         last = returnUsd!;
@@ -99,9 +111,9 @@ describe('baseline', () => {
   const active = Array.from({ length: m.exitCost.baselinePools + 40 }, (_, index) => row(`m${index}`, 'Alive', 2000 + index * 1000));
 
   it('picks pools by state and pool type, never by depth', () => {
-    const shallow = row('shallow', 'Alive', 1000);
+    const shallow = row('shallow', 'Alive', 1800);
     const outside = [row('z', 'Zombie', 5e6), row('d', 'Declining', 5e6), row('u', 'Unknown', 5e6), row('o', 'Alive', 5e6, 'orca'), row('c', 'Alive', 5e6, 'pump-fun'), row('n', 'Alive', null)];
-    expect(baselineReturns([shallow, ...outside], asOf)).toEqual([saleEstimate(pool('pumpswap', 1000)).returnUsd]);
+    expect(baselineReturns([shallow, row('ambiguous', 'Alive', 1000), ...outside], asOf)).toEqual([saleEstimate(pool('pumpswap', 1800)).returnUsd]);
   });
 
   it('draws the same sample in any order, capped at baselinePools', () => {
@@ -132,9 +144,9 @@ describe('cases and study', () => {
 
   it('compares active with dead pools, and gives no study on a thin sample', () => {
     const many = (state: State, reserve: number, count: number = m.exitCost.minPools) => Array.from({ length: count }, (_, index) => row(`${state}${index}`, state, reserve));
-    const study = exitStudy([...many('Alive', 40000), ...many('Dormant', 10)], at)!;
+    const study = exitStudy([...many('Alive', 40000), ...many('Dormant', 1800)], at)!;
     expect(study.groups.map((group) => [group.key, group.pools, group.underHalf])).toEqual([['active', m.exitCost.minPools, 0], ['dead', m.exitCost.minPools, m.exitCost.minPools]]);
-    expect(exitStudy([...many('Alive', 40000), ...many('Dormant', 10, m.exitCost.minPools - 1)], at)).toBeNull();
+    expect(exitStudy([...many('Alive', 40000), ...many('Dormant', 1800, m.exitCost.minPools - 1)], at)).toBeNull();
   });
 });
 
@@ -156,6 +168,12 @@ describe('the check against executed sales', () => {
     expect(check!.text).toContain(`In ${m.poolCheck.within} of ${m.poolCheck.pools} trading PumpSwap pools`);
     const idle = exitCase({ ...row('x', 'Dormant', 3400), metrics: { ...row('x', 'Dormant', 3400).metrics, trades: { h24: 0 } } }, null, [], at);
     expect(idle.check!.text).not.toMatch(/on chain/);
+    // Later sales are named for every large haircut, and for no small one.
+    const later = `In ${m.laterCheck.within} of ${m.laterCheck.sales} later sales`;
+    expect([check!.text.includes(later), idle.check!.text.includes(later)]).toEqual([true, true]);
+    expect(exitCase(row('x', 'Alive', 20000), null, [], at).check!.text).not.toContain('later sales');
+    const { groups, outside } = checkTexts('pumpswap', 's');
+    expect([...groups, outside].map((text) => text.includes(later))).toEqual([false, false, true, false]);
   });
 });
 
@@ -186,7 +204,7 @@ describe('haircut', () => {
   it('is the share of the sale that does not come back', () => {
     // $1,000 into a $2,000 reserve: Q = 1,000, so half returns.
     expect(haircutOf(saleEstimate(pool('raydium', 2000)))).toBeCloseTo(0.5, 12);
-    expect(haircutOf(saleEstimate(pool('pumpswap', 0)))).toBe(1);
+    expect(haircutOf(saleEstimate(pool('pumpswap', 0)))).toBeNull();
   });
   it('is unavailable without a return', () => {
     expect(haircutOf(saleEstimate(pool('pumpswap', null)))).toBeNull();

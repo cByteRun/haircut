@@ -2304,7 +2304,7 @@
     "why": "8,435 trades from 477 wallets in 24h, 1 of 5 Zombie signals."
   },
   "expected": {
-    "methodology": "v0.15",
+    "methodology": "v0.16",
     "state": "Alive",
     "code": "STATE_ALIVE",
     "score": 1,
@@ -2318,7 +2318,7 @@
       "verdict": "Healthy",
       "returnUsd": 999.35,
       "beforeUsd": null,
-      "headline": "Selling $1,000 of $ZEC returns $999 and moves the price down 0.1%.",
+      "headline": "Selling $1,000 of $ZEC returns an estimated $999 and moves the price down 0.1%.",
       "why": "Healthy: the pool trades and $1,000 is <0.1% of its reserve. No earlier reading shows whether it is draining.",
       "caveat": "Rough estimate: this pool is not constant-product, so its liquidity near the price can differ from its reserve."
     }

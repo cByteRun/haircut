@@ -5,6 +5,7 @@ import { Marked, Section } from '@/components/common';
 import { Coin } from '@/components/coin';
 import { CaseBars, CheckNote, haircut, money } from '@/components/exit';
 import { checkFor, Proof } from '@/components/proof';
+import { dateTime } from '@/lib/format';
 import { Input } from '@/components/ui/input';
 
 /** The slider covers $100 to $10,000 by ratio. A size outside it can be typed. */
@@ -19,6 +20,7 @@ export const sizeAt = (power: number) => { const raw = 10 ** power; const step =
  */
 export function Sale({ data }: { data: TokenCase }) {
   const { exitCase: read } = data;
+  const timing = <p className="mt-3 t-note text-muted-foreground">{read.snapshotId == null ? 'Pool response' : 'Pool snapshot'} {dateTime(read.asOf)} UTC. {data.meta.asOf && read.asOf !== data.meta.asOf && <>Other signals use the {dateTime(data.meta.asOf)} UTC snapshot. </>}Reserves can change within minutes.</p>;
   const [text, setText] = useState(String(read.now.saleUsd));
   const size = Math.min(1e9, Number(text.replace(/[^\d.]/g, '')) || 0);
   if (read.now.returnUsd == null) {
@@ -26,7 +28,8 @@ export function Sale({ data }: { data: TokenCase }) {
       <section id="exit-case" className="plate scroll-mt-24 p-5 sm:p-9">
         <p className="text-[17px] text-muted-foreground">What a sale returns</p>
         <p className="mt-2 font-display text-[clamp(2.5rem,1.8rem+3vw,4.5rem)] leading-none font-extrabold tracking-[-0.04em]">Unavailable</p>
-        <p className="mt-5 max-w-[60ch] t-body"><Marked text={read.why} /></p>
+        {timing}
+        <p className="mt-5 max-w-[60ch] t-body"><Marked text={read.headline} /></p>
         <p className="mt-3 max-w-[75ch] t-note text-muted-foreground"><Marked text={read.caveat} /></p>
       </section>
     );
@@ -52,10 +55,11 @@ export function Sale({ data }: { data: TokenCase }) {
               </div>
             </div>
             <div aria-live="polite" aria-atomic="true" className="mt-7">
-              <p className="text-[17px] text-muted-foreground">You get back, estimated</p>
+              <p className="text-[17px] text-muted-foreground">Estimated return before fees</p>
               <p className="mt-2 t-money">{money(returnUsd)}</p>
               <p className="mt-4 t-cut text-[var(--dead)]">{haircut(sale)} haircut<span className="text-foreground">, {money(sale.lossUsd)} does not come back</span></p>
             </div>
+            {timing}
             {check && <CheckNote check={check} className="mt-5 max-w-[62ch]" />}
           </div>
           <div className="min-w-0">

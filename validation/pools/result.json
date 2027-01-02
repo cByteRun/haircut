@@ -1,6 +1,6 @@
 {
   "readAt": "2026-12-29T16:20:46.882Z",
-  "methodology": "v0.15",
+  "methodology": "v0.16",
   "plan": {
     "saleUsd": 1000,
     "from": 0.2,
@@ -12,14 +12,14 @@
   "marketUsd": 59.52626,
   "picked": 1365,
   "read": 1065,
-  "estimated": 1051,
+  "estimated": 776,
   "groups": [
     {
       "dex": "pumpswap",
       "traded": true,
       "large": {
-        "pools": 183,
-        "within": 169,
+        "pools": 179,
+        "within": 166,
         "median": -0.000096
       },
       "byHaircut": [
@@ -54,8 +54,8 @@
         {
           "from": 0.9,
           "to": 1,
-          "pools": 11,
-          "within": 10,
+          "pools": 7,
+          "within": 7,
           "median": -0.0024
         }
       ]
@@ -64,9 +64,9 @@
       "dex": "pumpswap",
       "traded": false,
       "large": {
-        "pools": 610,
-        "within": 519,
-        "median": 0
+        "pools": 339,
+        "within": 260,
+        "median": -0.00116
       },
       "byHaircut": [
         {
@@ -100,9 +100,9 @@
         {
           "from": 0.9,
           "to": 1,
-          "pools": 405,
-          "within": 360,
-          "median": 0
+          "pools": 134,
+          "within": 101,
+          "median": -0.011657
         }
       ]
     },

@@ -2470,7 +2470,7 @@
     }
   },
   "expected": {
-    "methodology": "v0.15",
+    "methodology": "v0.16",
     "state": "Alive",
     "code": "STATE_ALIVE",
     "score": 0,
@@ -2481,7 +2481,7 @@
       "verdict": "Healthy",
       "returnUsd": 980.84,
       "beforeUsd": 978.38,
-      "headline": "Selling $1,000 of $MASK returns $981, up from $978 6h earlier.",
+      "headline": "Selling $1,000 of $MASK returns an estimated $981, up from $978 6h earlier.",
       "why": "Healthy: the pool trades, its reserve is not draining, and $1,000 is 1.0% of it.",
       "caveat": "Rough estimate: this pool is not constant-product, so its liquidity near the price can differ from its reserve."
     },

@@ -9,7 +9,7 @@ export const parameterSlots = new Set([
   'signals_total', 'min_trades', 'min_lifecycle_reserve', 'min_wallets', 'expansion_age', 'decline_hold',
   'wallet_min_reserve', 'version', 'probe_usd', 'flow_move', 'flow_hours', 'golden_reserve', 'entry_share',
   'min_entries', 'hold_conviction', 'holder_hours', 'golden_reserve_drop', 'fade_drop', 'reserve_window', 'lead_min',
-  'sale_usd', 'fee', 'fee_sales', 'check_within', 'check_sales', 'check_range', 'check_points', 'check_all', 'check_size', 'check_limit', 'pool_within', 'pool_n',
+  'sale_usd', 'fee', 'fee_sales', 'check_within', 'check_sales', 'check_range', 'check_points', 'check_all', 'check_size', 'check_limit', 'pool_within', 'pool_n', 'later_within', 'later_n', 'later_pools',
 ]);
 
 /** A typed value for a template slot. `null` means the input is missing and the clause that needs it is dropped. */
@@ -59,8 +59,8 @@ export function format({ kind, value }: Slot): string {
     return value;
   }
   switch (kind) {
-    case 'usd': return `${value < 0 ? '−' : ''}$${compact(Math.abs(value), 1)}`;
-    case 'pct': return percent(value);
+    case 'usd': return value > 0 && value < 0.5 ? '<$1' : `${value < 0 ? '−' : ''}$${compact(Math.abs(value), 1)}`;
+    case 'pct': return value >= 0.995 && value < 1 ? '>99%' : percent(value);
     case 'change': return `${value > 0 ? '+' : value < 0 ? '−' : ''}${percent(Math.abs(value))}`;
     case 'pp': return `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(value).toFixed(1)} pp`;
     case 'points': return `${Math.abs(value).toFixed(1)} pp`;

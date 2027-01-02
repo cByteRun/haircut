@@ -143,12 +143,13 @@ async function collect() {
       const vault = vaults[side];
       if (!item || !account || !vault) return skip(`${kind}: ${item ? 'vault missing' : 'not returned by CoinGecko'}`);
       const { name, unit } = quotes[mints[side]];
+      if (kind === 'pumpswap' && (side !== 1 || account.data.length < 261)) return skip('pumpswap: unsupported side or missing adjustment');
       const fees = layout.fees[side].filter((at) => account.data.length >= at + 8).reduce((sum, at) => sum + account.data.readBigUInt64LE(at), 0n);
       const { attributes: a, relationships } = item;
       const trades = a.transactions?.h24;
       pools.push({
         pool, kind, quote: name, reserveUsd: a.reserve_in_usd == null ? null : Number(a.reserve_in_usd), trades24h: trades ? trades.buys + trades.sells : null,
-        quoteHeld: Number(vault.data.readBigUInt64LE(64) - fees) / unit, quoteVirtual: kind === 'pumpswap' && account.data.length >= 253 ? Number(account.data.readBigInt64LE(245)) / unit : 0,
+        quoteHeld: Number(vault.data.readBigUInt64LE(64) - fees) / unit, quoteVirtual: kind === 'pumpswap' ? Number((account.data.readBigInt64LE(253) << 64n) + account.data.readBigUInt64LE(245)) / unit : 0,
         quoteUsd: Number(relationships.base_token.data.id === `solana_${mints[side]}` ? a.base_token_price_usd : a.quote_token_price_usd),
       });
     });
