@@ -67,6 +67,24 @@ Both checks above helped to find the formula, so they cannot confirm it. A third
 
 The check recorded [627 sales](../validation/forward/sales.json) on December 29–30, 2026. Of these, 514 fell within the planned range of $100 to $5,000. Only 18 sales across 13 pools had an estimated haircut of at least 20%. Of those, 10 were within 3 pp and 8 missed. The largest miss was 83.83 pp. The sample fell short of 30 sales, so the check could neither pass nor fail.
 
+| Haircut shown | Sales | Pools | Within 3 pp | With the formula before, v0.14 |
+| --- | ---: | ---: | ---: | ---: |
+| Below 5% | 396 | 86 | 396 | 396 |
+| 5% to 20% | 100 | 45 | 89 | 78 |
+| 20% to 50% | 13 | 11 | 10 | 8 |
+| 50% or more | 5 | 3 | 0 | 3 |
+
+On the 18 large sales v0.15 did no better than v0.14: 10 within 3 pp against 11.
+
+### Why the 8 large sales missed
+
+This was looked up after the score and does not change it. With the reserves the pool really had at the sale, the formula gives what all 8 paid.
+
+- **3 misses: no virtual reserve.** These 2 pools held none of the 17.58 virtual SOL that the formula adds. It showed $0 back, and the pools paid 14% to 84% of the value. All 3 readings were below 17.58 SOL, about $1,040, which a pool with that virtual reserve cannot fall to. The formula does not use this yet.
+- **5 misses: the reserve had changed.** The readings of these 3 pools were 3 to 5 minutes old. In 4 sales the pool was 1.5 to 2.6 times larger than its reading, in 1 it was 17% smaller. Trades in between are the likely reason, but purchases were not stored, so a late reading cannot be ruled out.
+
+The same holds for every sale from a pool with a virtual reserve where SOL is the quote. When the reserve was within 15% of its reading, 399 of 399 were within 3 pp. When it was further off, 33 of 49.
+
 ## Check one yourself
 
 The middle miss among the 59 sales with a haircut of 5% to 20%, picked by rank:

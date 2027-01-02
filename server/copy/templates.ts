@@ -42,6 +42,7 @@ export const templates: Template[] = [
   t('EXIT_CHECK_CHECKED', 'exit_case', 'In {{check_within}} of {{check_sales}} executed sales with an estimated haircut {{check_range}}, the pool paid within {{check_points}} of the estimate.'),
   t('EXIT_CHECK_FEW', 'exit_case', 'Only {{check_sales}} of {{check_all}} executed sales had an estimated haircut {{check_range}}. In {{check_within}} of them the pool paid within {{check_points}} of the estimate.'),
   t('EXIT_CHECK_POOLS', 'exit_case', 'In {{pool_within}} of {{pool_n}} trading PumpSwap pools with such a haircut, the reserves on chain would pay within {{check_points}} of it.'),
+  t('EXIT_CHECK_LATER', 'exit_case', 'In {{later_within}} of {{later_n}} later sales with such a haircut the estimate was as close. That is too few to rely on.'),
   t('EXIT_CHECK_NONE', 'exit_case', 'Executed sales were compared on PumpSwap only, so this pool has no such check.'),
   t('EXIT_CHECK_SIZE', 'exit_case', 'Executed sales of {{check_size}} were compared, so this size has no such check.'),
   // The study on the first screen.

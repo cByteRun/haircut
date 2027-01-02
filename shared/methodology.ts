@@ -81,6 +81,11 @@ export const methodology = {
    * `salesCheck.points` of the estimate. From validation/pools/result.json, docs/ACCURACY.md#large-haircuts.
    */
   poolCheck: { dex: 'pumpswap', saleUsd: 1000, from: 0.2, pools: 183, within: 169 },
+  /**
+   * Sales made after the formula was fixed, with an estimated haircut of `from` or more. From validation/forward/result.json,
+   * docs/ACCURACY.md#sales-made-later. Too few to decide, and always named beside the estimate they are about.
+   */
+  laterCheck: { from: 0.2, sales: 18, within: 10 },
   /** Keyless liquidity events: reserve changes of at least this share between snapshots. */
   liquidityEvent: 0.1,
   /**

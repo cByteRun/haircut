@@ -18,9 +18,9 @@ The price on a chart holds only for a tiny sale. A real one moves its own pool, 
 | --- | --- |
 | **Real sales** | In 1,451 of 1,457 executed PumpSwap sales the estimate was within 3 percentage points of what the pool paid, before fees |
 | **Large haircuts** | In 169 of 183 trading PumpSwap pools with a haircut of 20% or more, the reserves on Solana give the same answer within 3 points |
-| **Later sales** | **Not enough data.** For estimated haircuts of 20% or more, [10 of 18 sales across 13 pools](docs/ACCURACY.md#sales-made-later) were within 3 points. The [plan](validation/forward/plan.json) required at least 30 sales |
+| **Later sales** | **Not enough data.** For estimated haircuts of 20% or more, [10 of 18 sales across 13 pools](docs/ACCURACY.md#sales-made-later) were within 3 points. The [plan](validation/forward/plan.json) required at least 30 sales. [Why 8 missed](docs/ACCURACY.md#why-the-8-large-sales-missed) |
 
-**Where it is weak.** Almost all of the original 1,457 sales had a haircut below 5%, and only 2 had 20% or more. They are from one day and one DEX. A pool without trades for a day can have an outdated reserve. The seller also pays a fee, 1.0% of the payout at the median.
+**Where it is weak.** Almost all of the original 1,457 sales had a haircut below 5%, and only 2 had 20% or more. They are from one day and one DEX. A small, busy pool can change within minutes of its reading. A pool without trades for a day can have an outdated reserve. The seller also pays a fee, 1.0% of the payout at the median.
 
 Check it yourself: [every sale with its transaction](validation/sales/compared.csv), or [one sale worked out by hand](docs/ACCURACY.md#check-one-yourself).
 
@@ -31,7 +31,7 @@ Check it yourself: [every sale with its transaction](validation/sales/compared.c
 | **Explore Cases** | How bad can it get? | Real tokens where the same $1,000 sale lost the most in six hours |
 | **Token Case** | What if I sell this one? | $1,000 of DOOM returned $867, a 13% haircut. Move **You sell** to $5,000: $2,835, a 43% haircut. A dot chart shows the real sales behind the estimate. The transactions are linked below |
 | **Wallet Exposure** | What is my wallet worth in cash? | Press **Try an example wallet**: dollars back for each position |
-| **How it works** | Why believe it? | The formula and both checks, with their misses |
+| **How it works** | Why believe it? | The formula and its three checks, with their misses |
 
 Tokens change with every snapshot, so each figure carries its time. When an input is missing, the screen says unavailable instead of guessing. Nothing here predicts a price.
 

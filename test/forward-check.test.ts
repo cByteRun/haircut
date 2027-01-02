@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { methodology as m } from '../shared/methodology.ts';
 import { forwardDir, report, rules, scoreSale, type ForwardSale } from '../scripts/forward-check.ts';
+import { laterMisses, laterRules } from '../web/src/lib/later.ts';
 
 /** The check on later sales: its scoring on synthetic sales, and, once it has run, the published result. */
 const solUsd = 50;
@@ -41,5 +42,30 @@ describe.runIf(existsSync(new URL('result.json', root)))('the published result',
     const sales: ForwardSale[] = JSON.parse(read('sales.json'));
     expect(published).toMatchObject(JSON.parse(JSON.stringify(report(sales))));
     expect(sales.every(({ at, readAt }) => at > readAt && at >= Date.parse(plan.startsAt) && at <= Date.parse(plan.endsAt))).toBe(true);
+  });
+
+  it('is told the same way on the page and in Accuracy, with the reasons for its misses', () => {
+    const { large, groups } = JSON.parse(read('result.json'));
+    const { from, minSales, share } = JSON.parse(read('plan.json')).rules.large;
+    expect(laterRules).toEqual({ from, minSales, share, within: rules.within });
+    expect(m.laterCheck).toEqual({ from, sales: large.sales, within: large.within });
+    const accuracy = readFileSync('docs/ACCURACY.md', 'utf8');
+    for (const { sales, pools, within, withinBefore } of groups) expect(accuracy).toContain(`| ${sales} | ${pools} | ${within} | ${withinBefore} |`);
+    expect(accuracy).toContain(`${large.within} within 3 pp against ${large.withinBefore}`);
+    expect(readFileSync('README.md', 'utf8')).toContain(`${large.within} of ${large.sales} sales across ${large.pools} pools`);
+
+    const scored = (JSON.parse(read('sales.json')) as ForwardSale[]).map((item) => {
+      const [held, extra] = [item.quoteHeld / 1e9, item.quoteVirtual / 1e9];
+      return { ...item, ...scoreSale(item), extra, size: (2 * held + extra) * item.solUsd / item.reserveUsd, floor: m.virtualReserve.sol * item.solUsd };
+    }).filter(({ valueUsd }) => valueUsd >= rules.saleUsd[0] && valueUsd <= rules.saleUsd[1]);
+    const near = ({ miss }: { miss: number }) => Math.abs(miss) <= rules.within;
+    const misses = scored.filter((item) => item.cut >= from && !near(item));
+    const [without, changed] = [misses.filter(({ extra }) => Math.abs(extra) < 1), misses.filter(({ extra }) => Math.abs(extra) >= 1)];
+    expect({ noVirtual: without.length, changed: changed.length }).toEqual(laterMisses);
+    expect(without.every(({ reserveUsd, floor, cut }) => reserveUsd < floor && cut === 1)).toBe(true);
+    expect(changed.every(({ size }) => Math.abs(size - 1) > 0.15)).toBe(true);
+    const quoted = scored.filter(({ solIsBase, extra }) => !solIsBase && Math.abs(extra) >= 1);
+    const [steady, moved] = [quoted.filter(({ size }) => Math.abs(size - 1) < 0.15), quoted.filter(({ size }) => Math.abs(size - 1) >= 0.15)];
+    expect(accuracy).toContain(`${steady.filter(near).length} of ${steady.length} were within 3 pp. When it was further off, ${moved.filter(near).length} of ${moved.length}`);
   });
 });

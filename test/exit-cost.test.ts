@@ -4,7 +4,7 @@ import { plain } from '../shared/marks.ts';
 import { methodology as m } from '../shared/methodology.ts';
 import { fitsPost } from './post.ts';
 import type { LiquidityFlow, State, TokenCase, TokenRow } from '../shared/types.ts';
-import { baselineReturns, exitCase, exitStudy, sharpestCases, verdictOf } from '../server/lifecycle/exit-cost.ts';
+import { baselineReturns, checkTexts, exitCase, exitStudy, sharpestCases, verdictOf } from '../server/lifecycle/exit-cost.ts';
 import { liquidityFlow } from '../server/lifecycle/liquidity.ts';
 import { cardPng, shareModel } from '../server/media/card.ts';
 import { pastSolUsd } from '../server/universe/sol-price.ts';
@@ -156,6 +156,12 @@ describe('the check against executed sales', () => {
     expect(check!.text).toContain(`In ${m.poolCheck.within} of ${m.poolCheck.pools} trading PumpSwap pools`);
     const idle = exitCase({ ...row('x', 'Dormant', 3400), metrics: { ...row('x', 'Dormant', 3400).metrics, trades: { h24: 0 } } }, null, [], at);
     expect(idle.check!.text).not.toMatch(/on chain/);
+    // Later sales are named for every large haircut, and for no small one.
+    const later = `In ${m.laterCheck.within} of ${m.laterCheck.sales} later sales`;
+    expect([check!.text.includes(later), idle.check!.text.includes(later)]).toEqual([true, true]);
+    expect(exitCase(row('x', 'Alive', 20000), null, [], at).check!.text).not.toContain('later sales');
+    const { groups, outside } = checkTexts('pumpswap', 's');
+    expect([...groups, outside].map((text) => text.includes(later))).toEqual([false, false, true, false]);
   });
 });
 

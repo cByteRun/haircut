@@ -11,6 +11,10 @@ import { count, pct, shortAddress } from '@/lib/format';
 import accuracy from '../../../validation/sales/result.json';
 // And of scripts/pool-accuracy.ts.
 import onChain from '../../../validation/pools/result.json';
+// And of scripts/forward-check.ts, scored once.
+import later from '../../../validation/forward/result.json';
+// Its rules and the reasons for its misses.
+import { laterMisses, laterRules } from '@/lib/later';
 
 const docs = 'https://github.com/cByteRun/haircut/blob/main/docs/';
 const flow = methodology.liquidityFlow;
@@ -104,6 +108,37 @@ function OnChain() {
   );
 }
 
+const answers: Record<string, string> = { passed: 'Passed', failed: 'Failed', 'not enough data': 'Not enough data to decide' };
+const utcDay = (date: string) => new Date(date).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+
+/** Sales made after the formula was fixed: the only check that did not help to find it. */
+function Later() {
+  const { large } = later;
+  return (
+    <Section id="later" title="Checked against later sales" note={`${count(later.scored)} PumpSwap sales in 24 hours to ${utcDay(later.endsAt)}, all made after the formula and the rules were fixed.`}>
+      <div className="grid gap-x-16 gap-y-10 lg:grid-cols-2">
+        <div className="min-w-0">
+          <p className="text-[20px] font-semibold">{answers[later.answer]}</p>
+          <p className="mt-3 text-[16px] leading-relaxed">With an estimated haircut of {pct(laterRules.from, 0)} or more, {count(large.within)} of {count(large.sales)} sales were within {laterRules.within * 100} points. The rules asked for {pct(laterRules.share, 0)} of at least {laterRules.minSales} sales, so the check neither passed nor failed. It is scored once and stays as it is.</p>
+          <table className="mt-6 w-full text-[14px] num">
+            <thead><tr className="text-left text-[13px] text-muted-foreground"><th scope="col" className="py-1.5 font-normal">Haircut shown</th><th scope="col" className="font-normal">Within {laterRules.within * 100} points</th><th scope="col" className="text-right font-normal">Worst miss</th></tr></thead>
+            <tbody>{later.groups.map((group) => <tr key={group.from} className="border-t"><th scope="row" className="py-2 text-left font-normal">{range(group)}</th><td className="font-medium">{count(group.within)} of {count(group.sales)}</td><td className="text-right font-medium">{points(group.worst)}</td></tr>)}</tbody>
+          </table>
+        </div>
+        <div className="min-w-0">
+          <h3 className="text-[16px] font-semibold">Why {count(large.sales - large.within)} large sales missed</h3>
+          <ul className="mt-2 grid list-disc gap-3 pl-5 text-[16px] leading-relaxed">
+            <li><strong className="font-semibold">{laterMisses.noVirtual} had no virtual SOL.</strong> The formula adds {methodology.virtualReserve.sol} virtual SOL to every PumpSwap pool. These pools had none, so it showed $0 back while they still paid.</li>
+            <li><strong className="font-semibold">{laterMisses.changed} had a changed reserve.</strong> The pool was not the size it had been 3 to 5 minutes earlier, when it was read.</li>
+          </ul>
+          <p className="mt-4 flex gap-2.5 border-t pt-4 text-[14px] leading-relaxed"><ShieldAlert aria-hidden="true" className="mt-0.5 size-[18px] shrink-0 text-[var(--draining)]" /><span><strong className="font-semibold">Treat a large haircut in a small pool as a rough guide.</strong> The formula before this one had {count(large.withinBefore)} of these {count(large.sales)} sales within {laterRules.within * 100} points.</span></p>
+        </div>
+      </div>
+      <p className="mt-4 text-[13px]"><a className="inline-flex min-h-8 items-center text-primary hover:underline pointer-coarse:min-h-11" href={`${docs}ACCURACY.md#sales-made-later`}>The rules, every sale and the misses</a></p>
+    </Section>
+  );
+}
+
 export function Method() {
   return (
     <div className="grid grid-cols-1 gap-16 sm:gap-24">
@@ -125,6 +160,7 @@ export function Method() {
       </div>
       <Accuracy />
       <OnChain />
+      <Later />
       <Section title="Three verdicts" note="Seven internal states and the pool's six-hour change map to what you see. The first rule that fits decides.">
         <dl className="divide-y">{rules.map(([verdict, text]) => <div key={verdict} className="grid gap-1 py-3 sm:grid-cols-[180px_minmax(0,1fr)]"><dt><VerdictBadge verdict={verdict} /></dt><dd className="text-[16px] leading-relaxed">{text}</dd></div>)}</dl>
       </Section>
